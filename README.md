@@ -48,7 +48,7 @@ WHERE issuer=$1 AND subject=$2 AND NOT approvato AND NOT revocato;
 
 ## GitHub and Kubernetes
 
-[The image workflow](.github/workflows/image.yml) runs lint, type checks, migrations, Vitest, the production build and Playwright against a disposable PostgreSQL service. Pull requests build without publishing. Pushes to `main` and `v*` tags publish Linux amd64 and arm64 images under `ghcr.io/cngei/avventure-tecniche-app`, tagged by branch or version and `sha-<full commit SHA>`. The workflow uses the repository token with package write permission. Grant the repository write access to an existing GHCR package if necessary. Cluster deployment is separate.
+[The image workflow](.github/workflows/image.yml) runs type checks, lint, migrations, Vitest and the production build. It uses a disposable PostgreSQL service. Playwright runs locally only. Pull requests build without publishing. Pushes to `main` and `v*` tags publish Linux amd64 and arm64 images under `ghcr.io/cngei/avventure-tecniche-app`, tagged by branch or version and `sha-<full commit SHA>`. The workflow uses the repository token with package write permission. Grant the repository write access to an existing GHCR package if necessary. Cluster deployment is separate.
 
 For the CNGEI cluster use the sibling repository’s `avventure-tecniche/README.md` and `pgsql/avventure-tecniche-db.yaml`. That configuration uses the existing CloudNativePG cluster, an init container for migrations, and Traefik at `at27.cngei.it`. The steps below describe the standalone examples in `deploy/` for a separate staging environment.
 
