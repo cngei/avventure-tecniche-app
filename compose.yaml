@@ -1,0 +1,51 @@
+x-runtime: &runtime
+  build: .
+  env_file: .env.local
+  environment:
+    DATABASE_URL: postgresql://avventure:local-only@postgres:5432/avventure
+    STORAGE_PATH: /data/uploads
+    SMTP_URL: smtp://mailpit:1025
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: avventure
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: avventure
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U avventure"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  migrate:
+    <<: *runtime
+    command: ["node","scripts/migrate.mjs"]
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+  app:
+    <<: *runtime
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: ["photos:/data/uploads"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  maintenance:
+    <<: *runtime
+    command: ["sh","-c","while node scripts/maintenance.mjs; do sleep 300; done; exit 1"]
+    restart: on-failure
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  mailpit:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:8025:8025","127.0.0.1:1025:1025"]
+volumes:
+  db:
+  photos:

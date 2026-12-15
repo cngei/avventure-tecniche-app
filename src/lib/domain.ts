@@ -1,0 +1,266 @@
+import type { corsi, profili, materiali, momenti } from './server/schema';
+export type Course = typeof corsi.$inferSelect;
+type Profile = typeof profili.$inferSelect;
+export type Material = typeof materiali.$inferSelect;
+export type Moment = typeof momenti.$inferSelect;
+export type Step = { dur: number; titolo: string; cosa: string; fase?: string; testo?: string };
+export type Plan = { s: string; a: string; c?: boolean };
+export type Choice = { spec: string; n: number; testo: string; nota: string };
+export type Abstract = Partial<{
+  titolo: string;
+  cosa: string;
+  output: string;
+  prova: string;
+  prova_note: string;
+  po_spec: string;
+  po_n: number | null;
+  po_list: Choice[];
+  fisico: string;
+  etichette: string[];
+  capacita: string;
+  prova_n: number | null;
+  domande_livello: string[];
+  specialita_collegate: string[];
+  timbri: Record<string, boolean>;
+}>;
+export const labels = [
+  'acqua',
+  'fuoco',
+  'costruire',
+  'cura',
+  'racconto',
+  'natura',
+  'squadra',
+  'fatica',
+  'impegno per gli altri',
+  'scoperta',
+] as const;
+export const states = ['Da contattare', 'Contattato', 'Ci sta', 'Non può'] as const;
+export function choices(d: Abstract) {
+  return (
+    d.po_list ??
+    (d.prova
+      ? [{ spec: d.po_spec ?? '', n: d.po_n ?? 4, testo: d.prova, nota: d.prova_note ?? '' }]
+      : [])
+  );
+}
+export function checks(d: Abstract, advisory = true) {
+  const len = (s?: string) => s?.trim().length ?? 0;
+  return {
+    Titolo: len(d.titolo) >= (advisory ? 3 : 1),
+    'Cosa si fa': len(d.cosa) >= (advisory ? 60 : 1),
+    Output: len(d.output) >= (advisory ? 30 : 1),
+    'Prova di PO': [1, 2, 3].includes(Number(d.prova_n)) && len(d.prova) >= 15,
+    Impegno: !!d.fisico,
+    Etichette: !!d.etichette?.length,
+    'Cosa vi serve per partire': len(d.capacita) >= (advisory ? 3 : 1),
+    'Tre domande del livello': [0, 1, 2].every((i) => len(d.domande_livello?.[i]) >= 8),
+  };
+}
+export function scope(
+  p: Pick<Profile, 'approvato' | 'ruolo' | 'corso' | 'ambito' | 'revocato'>,
+  c: Pick<Course, 'codice' | 'ambito'>,
+) {
+  return (
+    p.approvato &&
+    !p.revocato &&
+    (p.ruolo === 'admin' ||
+      p.ruolo === 'settore' ||
+      (p.ruolo === 'ambito' && p.ambito === c.ambito) ||
+      (p.ruolo === 'maestro' && p.corso === c.codice))
+  );
+}
+export function cost(
+  m: Pick<Material, 'base' | 'quantita' | 'riutilizzabile' | 'costo_unitario'> & { da_casa?: boolean },
+  c: Pick<Course, 'ragazzi_per_istanza' | 'pattuglie_per_istanza' | 'istanze' | 'giorni'>,
+) {
+  const per =
+    m.quantita *
+    (m.base === 'per_persona'
+      ? Math.ceil(c.ragazzi_per_istanza)
+      : m.base === 'per_pattuglia'
+        ? Math.ceil(c.pattuglie_per_istanza)
+        : 1);
+  const total = per * c.istanze * (m.riutilizzabile ? 1 : c.giorni);
+  return {
+    per,
+    total,
+    euro: m.da_casa ? 0 : m.costo_unitario == null ? null : total * m.costo_unitario,
+  };
+}
+export const euro = (v: number | null | undefined) =>
+  v == null ? '—' : v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+export const norm = (v: string) => v.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+export const dateLabel = (v?: string | null) =>
+  v
+    ? new Date(v + 'T12:00:00Z').toLocaleDateString('it-IT', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Europe/Rome',
+      })
+    : 'Da definire';
+export const today = () =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
+const minutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+export const clock = (n: number) =>
+  String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+
+export const dayBounds = (ambito: string) =>
+  ambito === 'Crocevia'
+    ? { start: 600, end: 1050 }
+    : ambito === 'Avamposto'
+      ? { start: 570, end: 960 }
+      : { start: 540, end: 990 };
+export function timeline(
+  rows: Pick<Moment, 'blocco' | 'ora_fissa' | 'durata_min'>[],
+  ambito: string,
+  reflection = 0,
+  begin = '',
+) {
+  const day = dayBounds(ambito);
+  const cursor = { mattino: (begin ? minutes(begin) : day.start) + 10, pomeriggio: 810 };
+  return rows.map((m) => {
+    const block = m.blocco === 'pomeriggio' ? 'pomeriggio' : 'mattino';
+    const start = m.ora_fissa ? minutes(m.ora_fissa) : cursor[block],
+      end = start + m.durata_min;
+    const warning =
+      start < cursor[block]
+        ? 'Sovrapposizione'
+        : block === 'mattino'
+          ? end > 720
+            ? 'Pausa pranzo'
+            : ''
+          : end > day.end - 10 - reflection
+            ? 'Rielaborazione o chiusura'
+            : '';
+    cursor[block] = end;
+    return { start, end, warning };
+  });
+}
+export function timetable(rows: Moment[], ambito: string, reflection = 0, begin = '') {
+  const day = dayBounds(ambito),
+    start = begin ? minutes(begin) : day.start;
+  const fixed = (start: number, end: number, title: string) => ({
+    start,
+    end,
+    title,
+    leader: '',
+    warning: '',
+  });
+  return [
+    ...timeline(rows, ambito, reflection, begin).map((t, i) => ({
+      ...t,
+      title: rows[i].titolo,
+      leader: rows[i].affidato_a ?? '',
+    })),
+    ...(ambito === 'Crocevia'
+      ? [fixed(540, 600, 'Viaggio di andata'), fixed(1050, 1110, 'Viaggio di rientro')]
+      : ambito === 'Avamposto'
+        ? [fixed(540, 570, 'Spostamento verso l’area'), fixed(960, 990, 'Spostamento al sottocampo')]
+        : []),
+    fixed(start, start + 10, 'Quadrato di apertura'),
+    fixed(720, 810, 'Pausa pranzo'),
+    fixed(
+      day.end - 10 - reflection,
+      day.end - 10,
+      'Momento di rielaborazione' + (reflection ? '' : ' · durata da scrivere'),
+    ),
+    fixed(day.end - 10, day.end, 'Quadrato di chiusura'),
+  ].sort((a, b) => a.start - b.start);
+}
+export const stages = [
+  {
+    key: 'abstract',
+    label: 'Abstract',
+    date: '2027-01-31',
+    view: 'scheda',
+    button: 'Consegno l’abstract',
+  },
+  {
+    key: 'scheda',
+    label: 'Scheda di Corso',
+    date: '2027-02-20',
+    view: 'corso',
+    button: 'Consegno la Scheda di Corso',
+  },
+  {
+    key: 'completa',
+    label: 'Scheda completa',
+    date: '2027-03-21',
+    view: 'corso',
+    button: 'Consegno la scheda completa',
+  },
+  { key: 'squadra', label: 'Squadra', date: '2027-03-31', view: 'capi', button: '' },
+  {
+    key: 'odp',
+    label: 'Prova alle OdP',
+    date: '2027-04-11',
+    view: 'corso',
+    button: 'Ho fatto la prova alle OdP',
+  },
+  {
+    key: 'congelato',
+    label: 'Corso congelato',
+    date: '2027-04-30',
+    view: 'corso',
+    button: 'Congelo il corso',
+  },
+] as const;
+export type Delivery = typeof import('./server/schema').consegne.$inferSelect;
+export function delivered(rows: Pick<Delivery, 'tipo' | 'stato'>[], key: string) {
+  return rows.some((x) => x.tipo === key && ['ok', 'consegnata'].includes(x.stato));
+}
+export function nextStage(rows: Delivery[]) {
+  return stages.find((s) => s.key !== 'squadra' && !delivered(rows, s.key));
+}
+export function missing(
+  key: string,
+  rows: Delivery[],
+  agenda: Moment[],
+  items: Material[],
+  plan?: typeof import('./server/schema').quadro.$inferSelect,
+  now = today(),
+) {
+  const needs: string[] = [];
+  if (!delivered(rows, 'abstract')) needs.push('l’abstract');
+  if (key === 'odp') {
+    if (!rows.some((x) => x.tipo === 'completa' && x.stato === 'ok'))
+      needs.push('l’OK dei Responsabili sulla scheda completa');
+    if (now < '2027-04-09') needs.push('la data del 9 aprile 2027');
+    return needs;
+  }
+  if (key === 'congelato') {
+    if (!delivered(rows, 'completa')) needs.push('la scheda completa');
+    if (!delivered(rows, 'odp')) needs.push('la prova alle OdP');
+    return needs;
+  }
+  const len = (x?: string | null) => x?.trim().length ?? 0;
+  if (!agenda.length) needs.push('i momenti');
+  if (!items.length) needs.push('i materiali');
+  if (!plan?.piano_b.some((p) => len(p.a))) needs.push('il Piano B');
+  if (len(plan?.sicurezza_rischi) < 10) needs.push('i rischi');
+  const r = plan?.requisiti;
+  if (len(r?.scelta?.cosa) < 5 || (r?.scelta?.esiti?.filter((x) => len(x) >= 3).length ?? 0) < 2)
+    needs.push('una scelta reale con almeno due esiti');
+  if (len(r?.output_concreto) < 20) needs.push('l’output concreto');
+  if (!r?.livello) needs.push('quanto guida la pattuglia');
+  if (new Set(r?.modi).size < 2) needs.push('almeno due modi di partecipare');
+  if (key === 'completa') {
+    if (!delivered(rows, 'scheda')) needs.push('la prima Scheda di Corso');
+    if (items.some((m) => len(m.nome) && !m.da_casa && m.costo_unitario == null))
+      needs.push('i costi di tutti i materiali');
+    if (len(plan?.benessere_note) < 10) needs.push('il benessere');
+    const a = r?.att;
+    if (
+      len(a?.titolo) < 3 ||
+      len(a?.obiettivi) < 10 ||
+      len(a?.cosa) < 30 ||
+      (a?.scaletta?.filter((x) => Number(x.min) > 0 && len(x.cosa) >= 3).length ?? 0) < 3 ||
+      len(a?.materiali) < 5 ||
+      len(a?.utilita) < 10
+    )
+      needs.push('la scheda attività del Reparto completa');
+  }
+  return needs;
+}

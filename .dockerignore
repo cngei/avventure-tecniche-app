@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!src/
+!src/**
+!drizzle/
+!drizzle/**
+!scripts/
+!scripts/migrate.mjs
+!scripts/maintenance.mjs
+.env*
+**/.env*

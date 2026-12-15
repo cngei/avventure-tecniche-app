@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797179919529,
+      "tag": "0000_application",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797180130836,
+      "tag": "0001_question_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797363733621,
+      "tag": "0002_course_review",
+      "breakpoints": true
+    }
+  ]
+}

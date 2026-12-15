@@ -1,0 +1,123 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { editor } from '../forms';
+  import type { Moment } from '../domain';
+  import { clock } from '../domain';
+  import { enhance } from '$app/forms';
+  let {
+    m,
+    editable,
+    first,
+    last,
+    start,
+  }: { m: Moment; editable: boolean; first: boolean; last: boolean; start: number } = $props();
+  let steps = $state(
+    untrack(() =>
+      m.scaletta.map((s) => ({
+        dur: s.dur,
+        titolo: s.titolo ?? s.fase ?? '',
+        cosa: s.cosa ?? s.testo ?? '',
+      })),
+    ),
+  );
+  let sum = $derived(steps.reduce((t, s) => t + (s.dur || 0), 0));
+  function move(index: number, direction: number) {
+    const [step] = steps.splice(index, 1);
+    steps.splice(index + direction, 0, step);
+  }
+</script>
+
+<div class="moment">
+  {#if editable}<form class="quick" method="post" use:editor={false}>
+      <input type="hidden" name="corso" value={m.corso} /><input
+        type="hidden"
+        name="id"
+        value={m.id}
+      /><button class="btn alt sm" aria-label={'Elimina ' + m.titolo} name="action" value="deleteMoment">
+        ×
+      </button>
+    </form>{/if}
+  <details class="panel">
+    <summary>{clock(start)} · {m.titolo} · {m.durata_min} min</summary>
+    {#if editable}<form class="row" method="post" use:enhance>
+        <input type="hidden" name="corso" value={m.corso} /><input
+          type="hidden"
+          name="id"
+          value={m.id}
+        />
+        <button class="btn alt sm" name="action" value="up" disabled={first}>↑ Anticipa</button>
+        <button class="btn alt sm" name="action" value="down" disabled={last}>↓ Posticipa</button>
+      </form>{/if}
+    <form method="post" use:editor>
+      <input type="hidden" name="corso" value={m.corso} /><input type="hidden" name="id" value={m.id} />
+      <input type="hidden" name="action" value="moment" />
+      <input type="hidden" name="scaletta" value={JSON.stringify(steps)} />
+      <fieldset disabled={!editable} class="form">
+        <div class="row">
+          <label>
+            Blocco<select name="blocco">
+              <option value="mattino">Mattino</option><option
+                value="pomeriggio"
+                selected={m.blocco === 'pomeriggio'}
+              >
+                Pomeriggio
+              </option>
+            </select>
+          </label>
+          <label>Titolo del momento<input name="titolo" value={m.titolo} /></label>
+          <label>
+            Durata (minuti)<input
+              name="durata_min"
+              type="number"
+              min="1"
+              max="1440"
+              readonly={sum > 0}
+              value={sum || m.durata_min}
+            />
+          </label>
+          <label>
+            Ora fissa<input type="time" name="ora_fissa" value={m.ora_fissa?.slice(0, 5) ?? ''} />
+          </label>
+          <label>Affidato a<input name="affidato_a" value={m.affidato_a ?? ''} /></label>
+        </div>
+        <label>Cosa si fa<textarea name="cosa_si_fa">{m.cosa_si_fa ?? ''}</textarea></label>
+        <h3>Scaletta del momento</h3>
+        {#each steps as step, i (step)}
+          <div class="item">
+            <b>{clock(start + steps.slice(0, i).reduce((n, s) => n + s.dur, 0))}</b>
+            <label>Minuti<input type="number" min="1" required bind:value={step.dur} /></label>
+            <label>Titolo del passo<input bind:value={step.titolo} /></label>
+            <label class="grow">Cosa si fa<textarea bind:value={step.cosa}></textarea></label>
+            <div class="row">
+              <button class="btn sm alt" type="button" disabled={!i} onclick={() => move(i, -1)}>
+                ↑
+              </button>
+              <button
+                class="btn sm alt"
+                type="button"
+                disabled={i === steps.length - 1}
+                onclick={() => move(i, 1)}
+              >
+                ↓
+              </button>
+              <button class="btn sm alt" type="button" onclick={() => steps.splice(i, 1)}>Togli</button>
+            </div>
+          </div>
+        {/each}
+        <div class="row">
+          <button
+            class="btn alt sm"
+            type="button"
+            onclick={() => steps.push({ dur: 10, titolo: '', cosa: '' })}
+          >
+            + Passo
+          </button>
+          <button class="btn sm">Salva momento</button>
+          <button class="btn alt sm danger" name="action" value="deleteMoment" formnovalidate>
+            Elimina momento
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  </details>
+</div>

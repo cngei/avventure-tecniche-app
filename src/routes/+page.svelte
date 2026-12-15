@@ -1,0 +1,185 @@
+<script lang="ts">
+  import type { PageProps } from './$types';
+  import { enhance } from '$app/forms';
+  import { beforeNavigate } from '$app/navigation';
+  beforeNavigate(({ cancel, willUnload }) => {
+    if (
+      document.querySelector('form[data-unsaved]') &&
+      (willUnload || !confirm('Ci sono modifiche non salvate. Uscire comunque?'))
+    )
+      cancel();
+  });
+  import './ui.css';
+  import logo from '#lib/assets/logo-cn27.svg';
+  import Contacts from '#lib/components/Contacts.svelte';
+  import Home from '#lib/components/Home.svelte';
+  import Course from '#lib/components/Course.svelte';
+  import Crew from '#lib/components/Crew.svelte';
+  import Questions from '#lib/components/Questions.svelte';
+  import Library from '#lib/components/Library.svelte';
+  import Admin from '#lib/components/Admin.svelte';
+  import Calendar from '#lib/components/Calendar.svelte';
+  let { data, form }: PageProps = $props();
+  let app = $derived(data.app);
+  let pending = $derived(data.pending);
+  let menu = $state('');
+  const groups = $derived.by(() => {
+    const role = app?.p.ruolo,
+      teacher = role === 'maestro';
+    const links = [
+      [
+        "L'isola",
+        ['isola', 'La mappa'],
+        ['passaporto', 'Gli approdi'],
+        ['numeri', 'I numeri'],
+        ['carta', 'La mia carta d’imbarco'],
+      ],
+      [
+        'La rotta',
+        ['ambiti', 'I contesti'],
+        ['vademecum', 'Il portolano'],
+        ['spunti', 'Gli spunti'],
+        ['po', 'Le prove PO'],
+      ],
+      [
+        'Il diario di bordo',
+        ['scheda', 'L’abstract'],
+        ['corso', 'Il corso'],
+        ['capi', 'I Capi Corso'],
+        ['budget', 'Il budget'],
+        ['domande', 'Le domande'],
+      ],
+      ['Il punto carta', ['calendario', 'Il calendario'], ['riunioni', 'Le riunioni']],
+      [
+        'La plancia',
+        ['cruscotto', role === 'ambito' ? 'Il tuo contesto' : 'Il cruscotto'],
+        ['istanze', 'Istanze e iscritti'],
+        ['domande', 'Le domande'],
+        ['equipaggio', 'L’equipaggio'],
+        ['persone', 'Le persone'],
+      ],
+    ] as const;
+    const [island, route, diary, calendar, bridge] = links;
+    const courses = ['I corsi', diary[1], diary[2], diary[3], diary[4]] as const;
+    return teacher
+      ? [island, route, diary, calendar, ['La plancia', bridge[4]] as const]
+      : [bridge, courses, island, route, calendar];
+  });
+  function visible(key: string) {
+    const role = app?.p.ruolo;
+    if (role === 'settore' && ['domande', 'capi', 'po', 'spunti'].includes(key)) return false;
+    if (role === 'ambito' && key === 'spunti') return false;
+    if (key === 'passaporto') return role === 'maestro';
+    if (key === 'cruscotto') return role !== 'maestro';
+    if (key === 'persone') return role === 'admin' || role === 'settore';
+    return true;
+  }
+  let message = $state('');
+  $effect(() => {
+    message = form?.message ?? (form?.success ? 'Salvato' : '');
+    const t = setTimeout(() => (message = ''), 4500);
+    return () => clearTimeout(t);
+  });
+</script>
+
+<svelte:head><title>Avventure Tecniche · CN27</title><link rel="icon" href={logo} /></svelte:head>
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape') menu = '';
+  }}
+  onclick={(e) => {
+    if (!(e.target as Element).closest('.ngb')) menu = '';
+  }}
+/>
+{#if message}<div class="toast" role="status">{message}</div>{/if}
+{#if !app}
+  <main class="authwrap">
+    <div class="auth" class:onboarding={pending}>
+      <img src={logo} alt="CNGEI · Campo Nazionale 2027" />
+      <div class="kicker">Campo Nazionale 2027 · CNGEI</div>
+      {#if pending}
+        <h1 class="display">Benvenuto <span class="emphasis">a bordo</span></h1>
+        {#if pending.p.revocato}<p>Contatta i Responsabili AT per una nuova assegnazione.</p>
+        {:else}
+          {#if pending.p.telefono}<p class="note">
+              Richiesta inviata. Attendi l’assegnazione del ruolo oppure scegli un corso libero.
+            </p>{/if}
+          <form method="post" class="form" use:enhance>
+            <Contacts p={pending.p} />
+            <label>
+              Il tuo corso<select name="assignment">
+                <option value="">Chiedo un ruolo ai Responsabili AT</option>
+                {#each pending.courses as c}<option value={c.codice} disabled={c.taken}>
+                    {c.codice} · {c.nome}
+                    {c.taken ? '· assegnato' : ''}
+                  </option>{/each}
+              </select>
+            </label>
+            <button class="btn" name="action" value="profile">Conferma</button>
+          </form>{/if}
+        <form method="post" action="/auth/logout"><button class="btn alt sm">Esci</button></form>
+      {:else}
+        <h1 class="display">
+          Avventure<br /><span class="emphasis">Tecniche</span>
+        </h1>
+        <p class="note">Il tavolo dei Maestri e dei Responsabili AT</p>
+        <a class="btn" data-sveltekit-reload href="/auth/login">Accedi con CNGEI →</a>
+        <details>
+          <summary>È il tuo primo accesso?</summary>
+          <p>
+            Accedi con il tuo account CNGEI. Al ritorno completa i contatti e scegli un corso libero,
+            oppure chiedi un ruolo ai Responsabili AT. Per recuperare la password usa la pagina di
+            accesso CNGEI.
+          </p>
+        </details>
+      {/if}
+    </div>
+  </main>
+{:else}
+  <main class="wrap">
+    <header class="top">
+      <a class="brand" href="/">
+        <img src={logo} alt="CN27" />
+        <div><b>AVVENTURE TECNICHE</b><span>Campo Nazionale 2027 · tavolo dei Maestri</span></div>
+      </a>
+      <div class="chip">
+        <div class="av">{app.p.corso ?? (app.p.nome?.[0] ?? '') + (app.p.cognome?.[0] ?? '')}</div>
+        <div>
+          <div class="lv">{app.p.ruolo?.toUpperCase()} {app.p.ambito ?? app.p.corso ?? ''}</div>
+          <form method="post" action="/auth/logout"><button>Esci</button></form>
+        </div>
+      </div>
+      <nav class="nav">
+        {#each groups as [name, ...links]}
+          <div class="ng" class:open={menu === name} class:on={links.some(([k]) => k === app?.view)}>
+            <button
+              class="ngb"
+              aria-expanded={menu === name}
+              onclick={() => (menu = menu === name ? '' : name)}
+            >
+              {name} ▾
+            </button>
+            <div class="ngm">
+              {#each links as [k, t]}{#if visible(k)}<a class:on={k === app.view} href={'/?v=' + k}>
+                    {t}
+                  </a>{/if}{/each}
+            </div>
+          </div>
+        {/each}
+      </nav>
+    </header>
+    {#key app.view}
+      {#if app.guide && app.docs}<details class="panel">
+          <summary>{app.docs.title}</summary><Library a={app} />
+        </details>{/if}
+      {#if ['isola', 'passaporto'].includes(app.view)}<Home a={app} />
+      {:else if ['scheda', 'corso', 'capi', 'budget'].includes(app.view)}
+        {#key app.course?.c.codice}<Course a={app} />{/key}
+      {:else if ['equipaggio', 'rubrica', 'carta'].includes(app.view)}<Crew a={app} />
+      {:else if app.view === 'domande'}<Questions a={app} />
+      {:else if ['persone', 'cruscotto', 'istanze'].includes(app.view)}<Admin a={app} />
+      {:else if ['calendario', 'riunioni', 'numeri'].includes(app.view)}<Calendar a={app} />
+      {:else}<Library a={app} />{/if}
+    {/key}
+  </main>
+{/if}

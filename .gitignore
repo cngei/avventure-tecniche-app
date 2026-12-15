@@ -1,2 +1,15 @@
 node_modules
 .DS_Store
+
+# Local configuration, build artifacts and private data
+.env
+.env.*
+!.env.example
+*.dump
+*.toc
+.svelte-kit
+build
+uploads/
+test-results/
+playwright-report/
+private-export/
