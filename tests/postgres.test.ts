@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, afterAll } from 'vitest';
 import { db, pool } from '../src/lib/server/db';
 import { identify } from '../src/lib/server/auth';
@@ -56,6 +57,51 @@ test.skipIf(!local)(
       await db.delete(profili).where(eq(profili.issuer, issuer));
       await db.delete(profili).where(eq(profili.user_id, old.user_id));
       await db.delete(corsi).where(eq(corsi.codice, 'T1'));
+    }
+  },
+);
+
+test.skipIf(!local)(
+  'sample catalogue is repeatable and preserves existing courses and budgets',
+  async () => {
+    const migration = await readFile('drizzle/0004_sample_catalogue.sql', 'utf8');
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      for (const table of ['corsi', 'specialita', 'prove_po', 'documenti', 'budget_corso', 'profili']) {
+        await client.query(
+          `create temporary table ${table} (like public.${table} including all) on commit drop`,
+        );
+      }
+      await client.query(migration);
+      const counts = await client.query(`select
+      (select count(*)::int from corsi) as courses,
+      (select count(*)::int from budget_corso where tetto=150) as budgets,
+      (select count(*)::int from specialita) as specialties,
+      (select count(*)::int from prove_po) as exercises,
+      (select count(*)::int from documenti) as guides,
+      (select count(*)::int from profili) as users`);
+      expect(counts.rows[0]).toEqual({
+        courses: 24,
+        budgets: 24,
+        specialties: 3,
+        exercises: 5,
+        guides: 3,
+        users: 0,
+      });
+
+      await client.query(`update corsi set nome='Edited' where codice='ER1';
+      update budget_corso set tetto=250 where corso='ER1';
+      update documenti set md='Edited' where slug='spunti';
+      insert into corsi (codice,ambito,nome,ordine) values ('OTHER','Extra','Extra',25)`);
+      await client.query(migration);
+      const { rows } = await client.query(`select nome, tetto, md from corsi
+      join budget_corso on corso=codice cross join documenti where codice='ER1' and slug='spunti'`);
+      expect(rows).toEqual([{ nome: 'Edited', tetto: '250', md: 'Edited' }]);
+      expect((await client.query('select * from budget_corso')).rowCount).toBe(24);
+    } finally {
+      await client.query('rollback');
+      client.release();
     }
   },
 );

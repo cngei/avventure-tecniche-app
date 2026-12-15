@@ -6,7 +6,7 @@ The [original static app](https://github.com/cngei/avventure-tecniche-app/tree/5
 
 The [40 commits since the fork](https://github.com/BartolomeiLuca/avventure-tecniche-app/compare/52c0cefbc72ec715db94148d40dc51a811bfe3c6...d1ccd0cfd724237aa2b3c73a6ae283f060307c62) are the reference for the SvelteKit implementation. This includes the six delivery stages, specialty selection, level questions, planning requirements, Word export, enrollment adjustments, dashboard, meetings, calendar and role menus. Keycloak handles identity and recovery. The static frontend is available in Git history.
 
-Migration `0002_course_review` adds `specialita_suggerite`, one-time candidate lists, enrollment, time blocks, reflection length and planning requirements. It creates missing review records for previously delivered abstracts and preserves existing review outcomes. A fresh deployment needs separate catalogue, specialty, calendar, meeting, guidance and camp data.
+Migration `0002_course_review` adds `specialita_suggerite`, one-time candidate lists, enrollment, time blocks, reflection length and planning requirements. It creates missing review records for previously delivered abstracts and preserves existing review outcomes. Migration `0004_sample_catalogue` supplies the 24 sample courses and budgets, three specialties, five exercises and three guides. Calendar, meeting and camp data remain separate.
 
 ## Access and journeys
 
