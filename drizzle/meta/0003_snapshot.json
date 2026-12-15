@@ -1,0 +1,2238 @@
+{
+  "id": "6290db0c-db75-4de4-8f69-f549fae19587",
+  "prevId": "df2968a2-0823-436d-80cb-346af2925841",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.riunione_attivita": {
+      "name": "riunione_attivita",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "riunione_id": {
+          "name": "riunione_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "testo": {
+          "name": "testo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordine": {
+          "name": "ordine",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "titolo": {
+          "name": "titolo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "durata_min": {
+          "name": "durata_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "come": {
+          "name": "come",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "esce": {
+          "name": "esce",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "riunione_attivita_riunione_id_riunioni_id_fk": {
+          "name": "riunione_attivita_riunione_id_riunioni_id_fk",
+          "tableFrom": "riunione_attivita",
+          "tableTo": "riunioni",
+          "columnsFrom": [
+            "riunione_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.budget_corso": {
+      "name": "budget_corso",
+      "schema": "",
+      "columns": {
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tetto": {
+          "name": "tetto",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "per_ragazzo": {
+          "name": "per_ragazzo",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "per_istanza": {
+          "name": "per_istanza",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "incluso": {
+          "name": "incluso",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "escluso": {
+          "name": "escluso",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "classe": {
+          "name": "classe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "budget_corso_corso_corsi_codice_fk": {
+          "name": "budget_corso_corso_corsi_codice_fk",
+          "tableFrom": "budget_corso",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.capi_corso": {
+      "name": "capi_corso",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profilo": {
+          "name": "profilo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contatto": {
+          "name": "contatto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chi_contatta": {
+          "name": "chi_contatta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stato": {
+          "name": "stato",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Da contattare'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "sezione": {
+          "name": "sezione",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefono": {
+          "name": "telefono",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "capi_corso_corso_corsi_codice_fk": {
+          "name": "capi_corso_corso_corsi_codice_fk",
+          "tableFrom": "capi_corso",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.consegne": {
+      "name": "consegne",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stato": {
+          "name": "stato",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'consegnata'"
+        },
+        "giri": {
+          "name": "giri",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "reminder_sent": {
+          "name": "reminder_sent",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "consegnata_il": {
+          "name": "consegnata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "consegnata_da": {
+          "name": "consegnata_da",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "esito_il": {
+          "name": "esito_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "esito_da": {
+          "name": "esito_da",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nota": {
+          "name": "nota",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "consegne_corso_corsi_codice_fk": {
+          "name": "consegne_corso_corsi_codice_fk",
+          "tableFrom": "consegne",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "consegne_consegnata_da_profili_user_id_fk": {
+          "name": "consegne_consegnata_da_profili_user_id_fk",
+          "tableFrom": "consegne",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "consegnata_da"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "consegne_esito_da_profili_user_id_fk": {
+          "name": "consegne_esito_da_profili_user_id_fk",
+          "tableFrom": "consegne",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "esito_da"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "consegne_corso_tipo_unique": {
+          "name": "consegne_corso_tipo_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "corso",
+            "tipo"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.corsi": {
+      "name": "corsi",
+      "schema": "",
+      "columns": {
+        "codice": {
+          "name": "codice",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "ambito": {
+          "name": "ambito",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "specialita": {
+          "name": "specialita",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "principale_candidate": {
+          "name": "principale_candidate",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ragazzi_iscritti": {
+          "name": "ragazzi_iscritti",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ordine": {
+          "name": "ordine",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "istanze": {
+          "name": "istanze",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "giorni": {
+          "name": "giorni",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 6
+        },
+        "ragazzi_per_istanza": {
+          "name": "ragazzi_per_istanza",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 35
+        },
+        "pattuglie_per_istanza": {
+          "name": "pattuglie_per_istanza",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "istanze_base": {
+          "name": "istanze_base",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "jolly": {
+          "name": "jolly",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "adulti_per_istanza": {
+          "name": "adulti_per_istanza",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cr_in_staff": {
+          "name": "cr_in_staff",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "capi_corso": {
+          "name": "capi_corso",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posti_cr_turno": {
+          "name": "posti_cr_turno",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "esterni_necessari": {
+          "name": "esterni_necessari",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.documenti": {
+      "name": "documenti",
+      "schema": "",
+      "columns": {
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "titolo": {
+          "name": "titolo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categoria": {
+          "name": "categoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'guida'"
+        },
+        "ordine": {
+          "name": "ordine",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "md": {
+          "name": "md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.domande": {
+      "name": "domande",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "autore": {
+          "name": "autore",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "testo": {
+          "name": "testo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motivo": {
+          "name": "motivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entro": {
+          "name": "entro",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stato": {
+          "name": "stato",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'aperta'"
+        },
+        "risposta": {
+          "name": "risposta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "risposta_da": {
+          "name": "risposta_da",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "salita_il": {
+          "name": "salita_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "risposta_il": {
+          "name": "risposta_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "domande_corso_corsi_codice_fk": {
+          "name": "domande_corso_corsi_codice_fk",
+          "tableFrom": "domande",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "domande_autore_profili_user_id_fk": {
+          "name": "domande_autore_profili_user_id_fk",
+          "tableFrom": "domande",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "autore"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "domande_risposta_da_profili_user_id_fk": {
+          "name": "domande_risposta_da_profili_user_id_fk",
+          "tableFrom": "domande",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "risposta_da"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.email_ammesse": {
+      "name": "email_ammesse",
+      "schema": "",
+      "columns": {
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "ruolo": {
+          "name": "ruolo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ambito": {
+          "name": "ambito",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.equipaggio_profilo": {
+      "name": "equipaggio_profilo",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "perche": {
+          "name": "perche",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posso": {
+          "name": "posso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cerco": {
+          "name": "cerco",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "foto_path": {
+          "name": "foto_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "equipaggio_profilo_user_id_profili_user_id_fk": {
+          "name": "equipaggio_profilo_user_id_profili_user_id_fk",
+          "tableFrom": "equipaggio_profilo",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mail_queue": {
+      "name": "mail_queue",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "recipient": {
+          "name": "recipient",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination": {
+          "name": "destination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'domande'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt": {
+          "name": "next_attempt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mail_queue_recipient_profili_user_id_fk": {
+          "name": "mail_queue_recipient_profili_user_id_fk",
+          "tableFrom": "mail_queue",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "recipient"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.materiali": {
+      "name": "materiali",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "momento_id": {
+          "name": "momento_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "quantita": {
+          "name": "quantita",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "base": {
+          "name": "base",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'in_tutto'"
+        },
+        "provenienza": {
+          "name": "provenienza",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chi_procura": {
+          "name": "chi_procura",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "riutilizzabile": {
+          "name": "riutilizzabile",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "monouso": {
+          "name": "monouso",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "di_recupero": {
+          "name": "di_recupero",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "pronto": {
+          "name": "pronto",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "nota": {
+          "name": "nota",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "costo_unitario": {
+          "name": "costo_unitario",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "da_casa": {
+          "name": "da_casa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "materiali_momento_id_momenti_id_fk": {
+          "name": "materiali_momento_id_momenti_id_fk",
+          "tableFrom": "materiali",
+          "tableTo": "momenti",
+          "columnsFrom": [
+            "momento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "materiali_corso_corsi_codice_fk": {
+          "name": "materiali_corso_corsi_codice_fk",
+          "tableFrom": "materiali",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.milestones": {
+      "name": "milestones",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "titolo": {
+          "name": "titolo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descrizione": {
+          "name": "descrizione",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "riunione_id": {
+          "name": "riunione_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "per_ambito": {
+          "name": "per_ambito",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_fine": {
+          "name": "data_fine",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scadenza'"
+        },
+        "confermata": {
+          "name": "confermata",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "milestones_riunione_id_riunioni_id_fk": {
+          "name": "milestones_riunione_id_riunioni_id_fk",
+          "tableFrom": "milestones",
+          "tableTo": "riunioni",
+          "columnsFrom": [
+            "riunione_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.momenti": {
+      "name": "momenti",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordine": {
+          "name": "ordine",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "titolo": {
+          "name": "titolo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Nuovo momento'"
+        },
+        "durata_min": {
+          "name": "durata_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 60
+        },
+        "blocco": {
+          "name": "blocco",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'mattino'"
+        },
+        "ora_fissa": {
+          "name": "ora_fissa",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "colore": {
+          "name": "colore",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo_momento": {
+          "name": "tipo_momento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "affidato_a": {
+          "name": "affidato_a",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "strumenti_metodo": {
+          "name": "strumenti_metodo",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "tipo_attivita": {
+          "name": "tipo_attivita",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cosa_si_fa": {
+          "name": "cosa_si_fa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scaletta": {
+          "name": "scaletta",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "piano_b_situazioni": {
+          "name": "piano_b_situazioni",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "piano_b_note": {
+          "name": "piano_b_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "piano_b_referente": {
+          "name": "piano_b_referente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sicurezza_rischi": {
+          "name": "sicurezza_rischi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sicurezza_referente": {
+          "name": "sicurezza_referente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "benessere_note": {
+          "name": "benessere_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "benessere_referente": {
+          "name": "benessere_referente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "links": {
+          "name": "links",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "versione": {
+          "name": "versione",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "aggiornato_da": {
+          "name": "aggiornato_da",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "momenti_corso_corsi_codice_fk": {
+          "name": "momenti_corso_corsi_codice_fk",
+          "tableFrom": "momenti",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.numeri_campo": {
+      "name": "numeri_campo",
+      "schema": "",
+      "columns": {
+        "chiave": {
+          "name": "chiave",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "gruppo": {
+          "name": "gruppo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etichetta": {
+          "name": "etichetta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valore": {
+          "name": "valore",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nota": {
+          "name": "nota",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.profili": {
+      "name": "profili",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cognome": {
+          "name": "cognome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefono": {
+          "name": "telefono",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sezione": {
+          "name": "sezione",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ruolo_richiesto": {
+          "name": "ruolo_richiesto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ambito_richiesto": {
+          "name": "ambito_richiesto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corso_richiesto": {
+          "name": "corso_richiesto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ruolo": {
+          "name": "ruolo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "keycloak_admin": {
+          "name": "keycloak_admin",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "ambito": {
+          "name": "ambito",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approvato": {
+          "name": "approvato",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "creato_il": {
+          "name": "creato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "approvato_il": {
+          "name": "approvato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revocato": {
+          "name": "revocato",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "profile_email": {
+          "name": "profile_email",
+          "columns": [
+            {
+              "expression": "lower(trim(\"email\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "one_maestro": {
+          "name": "one_maestro",
+          "columns": [
+            {
+              "expression": "corso",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "approvato and ruolo='maestro'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "profili_corso_corsi_codice_fk": {
+          "name": "profili_corso_corsi_codice_fk",
+          "tableFrom": "profili",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "profili_issuer_subject_unique": {
+          "name": "profili_issuer_subject_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "issuer",
+            "subject"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "local_role": {
+          "name": "local_role",
+          "value": "ruolo <> 'admin'"
+        },
+        "identity_pair": {
+          "name": "identity_pair",
+          "value": "(issuer is null) = (subject is null)"
+        },
+        "valid_role": {
+          "name": "valid_role",
+          "value": "not approvato or (not revocato and ruolo is not null and (ruolo in ('admin','settore') or (ruolo='maestro' and corso is not null) or (ruolo='ambito' and ambito is not null)))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.prove_po": {
+      "name": "prove_po",
+      "schema": "",
+      "columns": {
+        "specialita": {
+          "name": "specialita",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "n": {
+          "name": "n",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "testo": {
+          "name": "testo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "prove_po_specialita_specialita_nome_fk": {
+          "name": "prove_po_specialita_specialita_nome_fk",
+          "tableFrom": "prove_po",
+          "tableTo": "specialita",
+          "columnsFrom": [
+            "specialita"
+          ],
+          "columnsTo": [
+            "nome"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "prove_po_specialita_n_pk": {
+          "name": "prove_po_specialita_n_pk",
+          "columns": [
+            "specialita",
+            "n"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.corso_quadro": {
+      "name": "corso_quadro",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "piano_b_situazioni": {
+          "name": "piano_b_situazioni",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "piano_b_note": {
+          "name": "piano_b_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "piano_b_referente": {
+          "name": "piano_b_referente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sicurezza_rischi": {
+          "name": "sicurezza_rischi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sicurezza_referente": {
+          "name": "sicurezza_referente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "benessere_note": {
+          "name": "benessere_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "benessere_referente": {
+          "name": "benessere_referente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aggiornato_il": {
+          "name": "aggiornato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rielaborazione_min": {
+          "name": "rielaborazione_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requisiti": {
+          "name": "requisiti",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "piano_b": {
+          "name": "piano_b",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "corso_quadro_corso_corsi_codice_fk": {
+          "name": "corso_quadro_corso_corsi_codice_fk",
+          "tableFrom": "corso_quadro",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "corso_quadro_corso_unique": {
+          "name": "corso_quadro_corso_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "corso"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.riunioni": {
+      "name": "riunioni",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "titolo": {
+          "name": "titolo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "luogo": {
+          "name": "luogo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ordine": {
+          "name": "ordine",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "obiettivo": {
+          "name": "obiettivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attesi": {
+          "name": "attesi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "se_non_succede": {
+          "name": "se_non_succede",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entro": {
+          "name": "entro",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "durata_min": {
+          "name": "durata_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 120
+        },
+        "verso": {
+          "name": "verso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.schede": {
+      "name": "schede",
+      "schema": "",
+      "columns": {
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "dati": {
+          "name": "dati",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "stato": {
+          "name": "stato",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'da_iniziare'"
+        },
+        "aggiornata_il": {
+          "name": "aggiornata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aggiornata_da": {
+          "name": "aggiornata_da",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "schede_corso_corsi_codice_fk": {
+          "name": "schede_corso_corsi_codice_fk",
+          "tableFrom": "schede",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires": {
+          "name": "expires",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "sessions_user_id_profili_user_id_fk": {
+          "name": "sessions_user_id_profili_user_id_fk",
+          "tableFrom": "sessions",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.specialita": {
+      "name": "specialita",
+      "schema": "",
+      "columns": {
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jolly": {
+          "name": "jolly",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "ordine": {
+          "name": "ordine",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "obiettivo": {
+          "name": "obiettivo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.spese": {
+      "name": "spese",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voce": {
+          "name": "voce",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "importo": {
+          "name": "importo",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stato": {
+          "name": "stato",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'prevista'"
+        },
+        "creato_da": {
+          "name": "creato_da",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creato_il": {
+          "name": "creato_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "spese_corso_corsi_codice_fk": {
+          "name": "spese_corso_corsi_codice_fk",
+          "tableFrom": "spese",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "spese_creato_da_profili_user_id_fk": {
+          "name": "spese_creato_da_profili_user_id_fk",
+          "tableFrom": "spese",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "creato_da"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.specialita_suggerite": {
+      "name": "specialita_suggerite",
+      "schema": "",
+      "columns": {
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "specialita": {
+          "name": "specialita",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordine": {
+          "name": "ordine",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "specialita_suggerite_corso_corsi_codice_fk": {
+          "name": "specialita_suggerite_corso_corsi_codice_fk",
+          "tableFrom": "specialita_suggerite",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "specialita_suggerite_specialita_specialita_nome_fk": {
+          "name": "specialita_suggerite_specialita_specialita_nome_fk",
+          "tableFrom": "specialita_suggerite",
+          "tableTo": "specialita",
+          "columnsFrom": [
+            "specialita"
+          ],
+          "columnsTo": [
+            "nome"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "specialita_suggerite_corso_specialita_pk": {
+          "name": "specialita_suggerite_corso_specialita_pk",
+          "columns": [
+            "corso",
+            "specialita"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.schede_versioni": {
+      "name": "schede_versioni",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "corso": {
+          "name": "corso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dati": {
+          "name": "dati",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creata_il": {
+          "name": "creata_il",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "autore": {
+          "name": "autore",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "schede_versioni_corso_corsi_codice_fk": {
+          "name": "schede_versioni_corso_corsi_codice_fk",
+          "tableFrom": "schede_versioni",
+          "tableTo": "corsi",
+          "columnsFrom": [
+            "corso"
+          ],
+          "columnsTo": [
+            "codice"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.voti": {
+      "name": "voti",
+      "schema": "",
+      "columns": {
+        "domanda": {
+          "name": "domanda",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "voti_domanda_domande_id_fk": {
+          "name": "voti_domanda_domande_id_fk",
+          "tableFrom": "voti",
+          "tableTo": "domande",
+          "columnsFrom": [
+            "domanda"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "voti_user_id_profili_user_id_fk": {
+          "name": "voti_user_id_profili_user_id_fk",
+          "tableFrom": "voti",
+          "tableTo": "profili",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "voti_domanda_user_id_pk": {
+          "name": "voti_domanda_user_id_pk",
+          "columns": [
+            "domanda",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

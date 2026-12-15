@@ -19,11 +19,13 @@
           <b>{p.nome} {p.cognome} · {p.sezione ?? ''}</b>
           <p class="note">{p.email} · {p.telefono ?? ''}</p>
           <span class="kicker">
-            {p.ruolo ?? (p.revocato ? 'Revocato' : 'In attesa')}
+            {p.ruolo === 'admin'
+              ? 'Responsabile AT · Keycloak'
+              : (p.ruolo ?? (p.revocato ? 'Revocato' : 'In attesa'))}
             {p.corso ?? p.ambito ?? ''}
           </span>
         </div>
-        {#if a.p.ruolo === 'admin' && p.user_id !== a.p.user_id}
+        {#if a.p.ruolo === 'admin' && p.user_id !== a.p.user_id && p.ruolo !== 'admin'}
           <form method="post" class="row" use:enhance>
             <input type="hidden" name="id" value={p.user_id} /><input
               type="hidden"
@@ -47,9 +49,7 @@
                     value="ambito"
                   >
                     Responsabile di Contesto
-                  </option><option value="settore">Settore</option><option value="admin">
-                    Responsabile AT
-                  </option>
+                  </option><option value="settore">Settore</option>
                 </select>
               </label>
               <label>

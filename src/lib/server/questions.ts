@@ -3,7 +3,7 @@ import { and, eq, sql, desc, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { scope, today } from '../domain';
 import { config } from './config';
-import { corsi, domande, profili, mail, votes } from './schema';
+import { corsi, domande, profili, approvedProfile, mail, votes } from './schema';
 import type { Profile } from './auth';
 import { db, type Tx } from './db';
 
@@ -26,7 +26,7 @@ async function notify(tx: Tx, subject: string, where: ReturnType<typeof eq> | un
   const people = await tx
     .select({ recipient: profili.user_id })
     .from(profili)
-    .where(and(eq(profili.approvato, true), where));
+    .where(and(approvedProfile, where));
   if (people.length) await tx.insert(mail).values(people.map((v) => ({ ...v, subject })));
 }
 export async function question(tx: Tx, p: Profile, action: string, f: FormData) {
@@ -76,7 +76,7 @@ export async function question(tx: Tx, p: Profile, action: string, f: FormData) 
       .update(domande)
       .set({ stato: 'salita', salita_il: new Date().toISOString() })
       .where(eq(domande.id, id));
-    await notify(tx, 'Domanda da esaminare · ' + row.q.corso, eq(profili.ruolo, 'admin'));
+    await notify(tx, 'Domanda da esaminare · ' + row.q.corso, eq(profili.keycloak_admin, true));
   } else if (action === 'answer') {
     const risposta = z.string().trim().min(2).max(3000).parse(f.get('risposta'));
     await tx

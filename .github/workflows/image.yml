@@ -67,3 +67,70 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'cngei/avventure-tecniche-app'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: avventure-tecniche-production-gitops
+      cancel-in-progress: false
+    steps:
+      - name: Check out GitOps master
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: cngei/gitops
+          ref: refs/heads/master
+          token: ${{ secrets.GITOPS_PUSH_SECRET }}
+          path: gitops-repo
+          fetch-depth: 0
+
+      - name: Pin migration, application and maintenance to the published SHA
+        working-directory: gitops-repo/avventure-tecniche
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ruby -ryaml <<'RUBY'
+          repository = 'ghcr.io/cngei/avventure-tecniche-app'
+          image = "#{repository}:sha-#{ENV.fetch('GITHUB_SHA')}"
+          targets = {
+            'deployment.yaml' => %w[migrate avventure-tecniche],
+            'maintenance.yaml' => %w[maintenance]
+          }
+          targets.each do |path, names|
+            text = File.read(path)
+            expected = YAML.safe_load(text)
+            spec = expected.fetch('spec')
+            spec = spec.dig('jobTemplate', 'spec') if expected['kind'] == 'CronJob'
+            pod = spec.fetch('template').fetch('spec')
+            containers = pod.fetch('initContainers', []) + pod.fetch('containers')
+            names.each do |name|
+              container = containers.find { |c| c['name'] == name }
+              abort "Missing or unexpected image for #{name}" unless container&.fetch('image')&.start_with?("#{repository}:", "#{repository}@")
+              container['image'] = image
+            end
+            updated = text.gsub(%r{^(\s*image:\s*)#{Regexp.escape(repository)}[:@]\S+}) { "#{$1}#{image}" }
+            abort "Unexpected changes to #{path}" unless YAML.safe_load(updated) == expected
+            File.write(path, updated)
+          end
+          RUBY
+          git add -- deployment.yaml maintenance.yaml
+          if git diff --cached --quiet; then
+            echo "GitOps already uses $GITHUB_SHA"
+            exit 0
+          fi
+          git config user.name 'GitHub Action'
+          git config user.email 'servizi.informatici@cngei.it'
+          git commit -m "Action triggered: Updated Avventure Tecniche to $GITHUB_SHA"
+          for attempt in 1 2 3; do
+            current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+            if [[ "$current" != "$GITHUB_SHA" ]]; then
+              echo "::notice::Skipping deployment because main has advanced."
+              exit 0
+            fi
+            if git push origin HEAD:refs/heads/master; then exit 0; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            git pull --rebase origin master
+          done

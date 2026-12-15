@@ -19,7 +19,7 @@ Migration `0002_course_review` adds `specialita_suggerite`, one-time candidate l
 | Settore | All courses, reports, questions and profile administration list | Own contact details and crew card |
 | Admin | All resources and reports | Roles, revocation, enrollment, instance counts, review and reopening, question replies, escalation and voting |
 
-All approved users can update their own crew card, contact details and photo. The original course editor explicitly restricts content writes to the assigned Maestro. A revoked profile needs a fresh admin decision. It cannot immediately reclaim a course. The database serializes changes and enforces a single approved Maestro per course. There is no automatic elevation based on a Keycloak role or the old email allowlist.
+All approved users can update their own crew card, contact details and photo. The original course editor explicitly restricts content writes to the assigned Maestro. A revoked profile needs a fresh admin decision. It cannot immediately reclaim a course. The database serializes changes and enforces a single approved Maestro per course. Since migration `0003_keycloak_admin`, the Keycloak realm role `ADMIN_AT27` grants admin access at sign-in. The old email allowlist grants no permissions.
 
 ## Legacy functions
 

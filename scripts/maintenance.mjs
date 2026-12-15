@@ -21,7 +21,7 @@ export async function maintain(client, env) {
  )
  insert into mail_queue(recipient,subject)
  select p.user_id,'Domanda da esaminare · '||m.corso from moved m cross join profili p
- where $1::boolean and p.approvato and p.ruolo='admin'
+ where $1::boolean and p.keycloak_admin
  `,
     [enabled],
   );
@@ -35,7 +35,7 @@ export async function maintain(client, env) {
  insert into mail_queue(recipient,subject,destination)
  select p.user_id,'Consegna da leggere · '||due.corso||' · '||due.tipo,'cruscotto'
  from due join corsi c on c.codice=due.corso
- join profili p on p.approvato and not p.revocato and (p.ruolo='admin' or (p.ruolo='ambito' and p.ambito=c.ambito))
+ join profili p on (p.keycloak_admin or (p.approvato and p.ruolo='ambito' and p.ambito=c.ambito))
  `);
   console.log('Escalation emails queued', result.rowCount);
   const smtp = nodemailer.createTransport(String(env.SMTP_URL));
@@ -46,7 +46,7 @@ export async function maintain(client, env) {
       const {
         rows: [m],
       } = await client.query(
-        `select q.*,p.email,p.approvato from mail_queue q join profili p on p.user_id=q.recipient
+        `select q.*,p.email,(p.approvato or p.keycloak_admin) as approvato from mail_queue q join profili p on p.user_id=q.recipient
  where attempts<5 and next_attempt<=now() and
  ((destination='domande' and $1::boolean) or (destination in ('passaporto','cruscotto') and $2::boolean))
  order by next_attempt limit 1 for update of q skip locked`,

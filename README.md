@@ -39,16 +39,19 @@ node --env-file=.env.local node_modules/vite/bin/vite.js dev --port 3000 --stric
 
 ## First administrator
 
-On a fresh deployment, sign in once and have the database operator verify the issuer and subject from the new profile against Keycloak. Promote that specific profile using a parameterized update in the **new database only**. The first sign-in never grants privileges.
+1. In the CNGEI realm, create the **realm role** `ADMIN_AT27` and assign it to each Responsabile AT. Do this before rolling out migration `0003_keycloak_admin`. It clears previous local admin grants and their sessions.
+2. For the confidential `avventure-tecniche` client, keep the built-in `roles` scope as a default scope. If role scope mappings are restricted, include `ADMIN_AT27`. The realm roles mapper must include `realm_access.roles` in **token introspection**. See [Keycloak role mappings](https://www.keycloak.org/docs/latest/server_admin/#_role_mappings_in_the_token).
+3. Sign in with a verified email. Under **La plancia → Le persone**, administrators appear as **Responsabile AT · Keycloak**. Use Keycloak to add or remove administrators. Maestro, Responsabile di Contesto and Settore assignments remain in the app.
 
-```sql
-UPDATE profili SET ruolo='admin', approvato=true, approvato_il=now()
-WHERE issuer=$1 AND subject=$2 AND NOT approvato AND NOT revocato;
-```
+At each login the server introspects the access token and checks that the active token matches the verified subject, issuer and client. A missing role grants no admin permissions. If introspection is unavailable, login fails. No Keycloak Admin API credentials are required.
+
+Sign out and back in to pick up changes. A change invalidates the user's other sessions. Admin sessions expire after one hour, ordinary sessions after eight. A previous course or area assignment stays reserved and becomes active again when admin access ends. The directory and notification recipients use the last successful login's role until the user signs in again.
 
 ## GitHub and Kubernetes
 
-[The image workflow](.github/workflows/image.yml) runs type checks, lint, migrations, Vitest and the production build. It uses a disposable PostgreSQL service. Playwright runs locally only. Pull requests build without publishing. Pushes to `main` and `v*` tags publish Linux amd64 and arm64 images under `ghcr.io/cngei/avventure-tecniche-app`, tagged by branch or version and `sha-<full commit SHA>`. The workflow uses the repository token with package write permission. Grant the repository write access to an existing GHCR package if necessary. Cluster deployment is separate.
+[The image workflow](.github/workflows/image.yml) runs type checks, lint, migrations, Vitest and the production build. It uses a disposable PostgreSQL service. Playwright runs locally only. Pull requests build without publishing. Pushes to `main` and `v*` tags publish Linux amd64 and arm64 images under `ghcr.io/cngei/avventure-tecniche-app`, tagged by branch or version and `sha-<full commit SHA>`. The workflow uses the repository token with package write permission. Grant the repository write access to an existing GHCR package if necessary.
+
+After a successful image push from the current `main` commit in `cngei/avventure-tecniche-app`, the deploy job uses the GitHub Actions secret `GITOPS_PUSH_SECRET` to push one commit to `cngei/gitops` on `master`. The token needs repository contents read and write access there. The job updates the migration, web and maintenance containers in `avventure-tecniche/deployment.yaml` and `avventure-tecniche/maintenance.yaml` to the same `sha-<full commit SHA>` tag. Pull requests, version tags and superseded builds skip the GitOps update. The cluster's GitOps controller handles reconciliation.
 
 For the CNGEI cluster use the sibling repository’s `avventure-tecniche/README.md` and `pgsql/avventure-tecniche-db.yaml`. That configuration uses the existing CloudNativePG cluster, an init container for migrations, and Traefik at `at27.cngei.it`. The steps below describe the standalone examples in `deploy/` for a separate staging environment.
 

@@ -19,7 +19,7 @@ export async function updateProfile(tx: Tx, p: Profile, f: FormData) {
     .where(eq(profili.user_id, p.user_id));
 }
 async function role(tx: Tx, value: unknown, area: unknown, course: unknown) {
-  const ruolo = z.enum(['maestro', 'ambito', 'settore', 'admin']).parse(value);
+  const ruolo = z.enum(['maestro', 'ambito', 'settore']).parse(value);
   const corso = ruolo === 'maestro' ? required.parse(course) : null;
   const ambito = ruolo === 'ambito' ? required.parse(area) : null;
   if (corso || ambito) {
@@ -49,7 +49,9 @@ export async function manage(tx: Tx, p: Profile, f: FormData) {
   const rows = await tx
     .update(profili)
     .set(fields)
-    .where(and(eq(profili.user_id, id), eq(profili.approvato, revoke)))
+    .where(
+      and(eq(profili.user_id, id), eq(profili.approvato, revoke), eq(profili.keycloak_admin, false)),
+    )
     .returning({ id: profili.user_id });
   if (!rows.length) error(409, 'Profilo già modificato');
   await tx.delete(sessions).where(eq(sessions.user_id, id));

@@ -5,7 +5,8 @@ import pg from 'pg';
 import sharp from 'sharp';
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const issuer = 'http://127.0.0.1:4118';
-const oidc = createServer(demoIssuer(issuer, 'http://127.0.0.1:4117'));
+const admins = new Set(['admin']);
+const oidc = createServer(demoIssuer(issuer, 'http://127.0.0.1:4117', (user) => admins.has(user)));
 test.beforeAll(async () => {
   await db.connect();
   if ((await db.query('select current_database() as name')).rows[0].name !== 'at_test')
@@ -16,8 +17,7 @@ test.beforeAll(async () => {
  insert into profili(email,ruolo,approvato,corso,ambito,nome) values
  ('maestro@example.org','maestro',true,'ER1',null,'Maestro'),
  ('ambito@example.org','ambito',true,null,'Erranti','Responsabile'),
- ('settore@example.org','settore',true,null,null,'Settore'),
- ('admin@example.org','admin',true,null,null,'Admin');
+ ('settore@example.org','settore',true,null,null,'Settore');
  insert into documenti(slug,titolo,md) values ('spunti','Spunti','## Prova<script>alert(1)</script>');
  insert into specialita(nome,area,tipo) values('Natura','Creatività','verde');
  insert into prove_po(specialita,n,testo) values ('Natura',1,'Una prova di natura');
@@ -157,6 +157,15 @@ test('administrator approves and revokes an applicant', async ({ page }) => {
   await login(page, 'admin');
   await page.goto('/?v=persone', { waitUntil: 'networkidle' });
   const row = page.locator('article').filter({ hasText: 'Applicant' });
+  await expect(row.locator('option[value=admin]')).toHaveCount(0);
+  const {
+    rows: [{ user_id }],
+  } = await db.query("select user_id from profili where email='applicant@example.org'");
+  expect(
+    (
+      await postCourse(page, { action: 'manage', decision: 'approve', id: user_id, role: 'admin' })
+    ).status(),
+  ).toBe(400);
   await row.locator('[name=role]').selectOption('ambito');
   await row.locator('[name=area]').selectOption('Erranti');
   await row.getByText('Assegna ruolo').click();
@@ -384,4 +393,32 @@ test('CN27 branding and course navigation on mobile', async ({ page }, info) => 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.screenshot({ path: info.outputPath('isola.png'), animations: 'disabled', fullPage: true });
+});
+
+test('Keycloak promotion and removal invalidate other sessions and preserve the course', async ({
+  page,
+  browser,
+}) => {
+  const other = await browser.newPage();
+  try {
+    await login(page, 'maestro');
+    await expect(page.locator('.lv')).toContainText('MAESTRO ER1');
+    admins.add('maestro');
+    await login(other, 'maestro');
+    await expect(other.locator('.lv')).toContainText('ADMIN');
+    await other.goto('/?v=persone');
+    await expect(other.getByText('Responsabile AT · Keycloak').first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Accedi con CNGEI')).toBeVisible();
+
+    admins.delete('maestro');
+    await login(page, 'maestro');
+    await expect(page.locator('.lv')).toContainText('MAESTRO ER1');
+    expect((await page.request.get('/?v=persone')).status()).toBe(403);
+    await other.goto('/');
+    await expect(other.getByText('Accedi con CNGEI')).toBeVisible();
+  } finally {
+    admins.delete('maestro');
+    await other.close();
+  }
 });

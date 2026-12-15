@@ -39,7 +39,7 @@ test.skipIf(!local)('weekday escalation, SMTP delivery and queue cleanup', async
  create temporary table mail_queue (like public.mail_queue including all);
  insert into corsi(codice,ambito,nome,ordine) values('ER1','Erranti','Test',1);
  insert into consegne(corso,tipo,consegnata_il) values ('ER1','abstract',now()-interval '6 days'),('ER1','scheda',now());
- insert into profili(email,ruolo,approvato) values ('admin@example.org','admin',true);
+ insert into profili(email,keycloak_admin) values ('admin@example.org',true);
  insert into domande(autore,corso,testo,creata_il) select user_id,'ER1','Test',now()-interval '8 days' from profili;
  insert into domande(autore,corso,testo) select user_id,'ER1','New' from profili`);
     await maintain(client, {

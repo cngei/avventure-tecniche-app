@@ -40,7 +40,12 @@ async function form(req: IncomingMessage) {
   return new URLSearchParams(body);
 }
 
-export function demoIssuer(issuer: string, origin: string) {
+export function demoIssuer(
+  issuer: string,
+  origin: string,
+  isAdmin = (user: string): boolean => user === 'admin',
+) {
+  const tokens = new Map<string, { user: string; expires: number }>();
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const codes = new Map<string, { user: string; nonce: string; challenge: string; expires: number }>();
   const callback = origin + '/auth/callback';
@@ -58,6 +63,7 @@ export function demoIssuer(issuer: string, origin: string) {
           issuer,
           authorization_endpoint: issuer + '/authorize',
           token_endpoint: issuer + '/token',
+          introspection_endpoint: issuer + '/introspect',
           jwks_uri: issuer + '/keys',
           end_session_endpoint: issuer + '/logout',
           id_token_signing_alg_values_supported: ['RS256'],
@@ -139,7 +145,27 @@ export function demoIssuer(issuer: string, origin: string) {
           email_verified: true,
         });
       const token = jwt + '.' + sign('RSA-SHA256', Buffer.from(jwt), privateKey).toString('base64url');
-      res.end(JSON.stringify({ token_type: 'Bearer', access_token: 'dummy', id_token: token }));
+      const access_token = randomBytes(32).toString('base64url');
+      for (const [key, item] of tokens) if (item.expires <= Date.now()) tokens.delete(key);
+      tokens.set(access_token, { user: grant.user, expires: Date.now() + 60_000 });
+      res.end(JSON.stringify({ token_type: 'Bearer', access_token, id_token: token }));
+      return;
+    }
+    if (pathname === '/introspect' && req.method === 'POST') {
+      const item = tokens.get((await form(req)).get('token') ?? '');
+      if (!item || item.expires <= Date.now()) {
+        res.end(JSON.stringify({ active: false }));
+        return;
+      }
+      res.end(
+        JSON.stringify({
+          active: true,
+          iss: issuer,
+          sub: item.user,
+          client_id: 'at',
+          realm_access: { roles: isAdmin(item.user) ? ['ADMIN_AT27'] : [] },
+        }),
+      );
       return;
     }
     reject(404);

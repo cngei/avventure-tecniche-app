@@ -66,7 +66,8 @@ export const profili = table(
     ruolo_richiesto: text(),
     ambito_richiesto: text(),
     corso_richiesto: text(),
-    ruolo: text({ enum: ['admin', 'settore', 'ambito', 'maestro'] }),
+    ruolo: text({ enum: ['settore', 'ambito', 'maestro'] }),
+    keycloak_admin: flag(),
     ambito: text(),
     corso: text().references(() => corsi.codice),
     approvato: flag(),
@@ -80,6 +81,7 @@ export const profili = table(
     uniqueIndex('one_maestro')
       .on(t.corso)
       .where(sql`approvato and ruolo='maestro'`),
+    check('local_role', sql`ruolo <> 'admin'`),
     check('identity_pair', sql`(issuer is null) = (subject is null)`),
     check(
       'valid_role',
@@ -87,6 +89,7 @@ export const profili = table(
     ),
   ],
 );
+export const approvedProfile = sql<boolean>`(${profili.approvato} or ${profili.keycloak_admin})`;
 const user = () => uuid().references(() => profili.user_id);
 export const sessions = table('sessions', {
   hash: text().primaryKey(),

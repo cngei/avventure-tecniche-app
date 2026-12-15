@@ -1,6 +1,6 @@
-import type { corsi, profili, materiali, momenti } from './server/schema';
+import type { corsi, materiali, momenti } from './server/schema';
+import type { Profile } from './server/auth';
 export type Course = typeof corsi.$inferSelect;
-type Profile = typeof profili.$inferSelect;
 export type Material = typeof materiali.$inferSelect;
 export type Moment = typeof momenti.$inferSelect;
 export type Step = { dur: number; titolo: string; cosa: string; fase?: string; testo?: string };

@@ -1,7 +1,7 @@
 import { redirect, error } from '@sveltejs/kit';
-import { authorizationCodeGrant } from 'openid-client';
+import { authorizationCodeGrant, tokenIntrospection } from 'openid-client';
 import { config } from '#lib/server/config.ts';
-import { provider, cookie, digest, identify, login } from '#lib/server/auth.ts';
+import { provider, cookie, digest, identify, isKeycloakAdmin, login } from '#lib/server/auth.ts';
 import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ url, cookies }) => {
   const verifier = cookies.get('at_oidc');
@@ -17,7 +17,11 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   }).catch(() => error(401, 'Accesso CNGEI non riuscito.'));
   const claims = tokens.claims();
   if (!claims?.sub || claims.iss !== config().KEYCLOAK_ISSUER) error(401, 'Identità non valida');
+  const token = await tokenIntrospection(client, tokens.access_token).catch(() =>
+    error(503, 'Verifica dei ruoli Keycloak non disponibile.'),
+  );
+  const admin = isKeycloakAdmin(token, claims.iss, claims.sub, config().KEYCLOAK_CLIENT_ID);
   const p = await identify(claims.iss, claims.sub, claims);
-  await login(cookies, p);
+  await login(cookies, p.user_id, admin);
   redirect(303, '/');
 };

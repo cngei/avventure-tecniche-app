@@ -3,7 +3,7 @@ import { error } from '@sveltejs/kit';
 import { delivered, nextStage, stages, missing, type Course, type Delivery } from '../domain';
 import type { Profile } from './auth';
 import type { Tx } from './db';
-import { consegne, materiali, momenti, quadro, schede, profili, mail } from './schema';
+import { consegne, materiali, momenti, quadro, schede, profili, approvedProfile, mail } from './schema';
 import { config } from './config';
 import { z } from 'zod';
 
@@ -15,28 +15,25 @@ async function notify(tx: Tx, c: Course, key: string, outcome?: string) {
     .from(profili)
     .where(
       and(
-        eq(profili.approvato, true),
-        eq(profili.revocato, false),
+        approvedProfile,
         outcome
           ? and(eq(profili.ruolo, 'maestro'), eq(profili.corso, c.codice))
           : or(
-              eq(profili.ruolo, 'admin'),
+              eq(profili.keycloak_admin, true),
               and(eq(profili.ruolo, 'ambito'), eq(profili.ambito, c.ambito)),
             ),
       ),
     );
   if (recipients.length)
-    await tx
-      .insert(mail)
-      .values(
-        recipients.map((r) => ({
-          ...r,
-          subject: [c.codice, name, outcome ?? (key === 'odp' ? 'Prova svolta' : 'Nuova consegna')].join(
-            ' · ',
-          ),
-          destination: outcome ? 'passaporto' : 'cruscotto',
-        })),
-      );
+    await tx.insert(mail).values(
+      recipients.map((r) => ({
+        ...r,
+        subject: [c.codice, name, outcome ?? (key === 'odp' ? 'Prova svolta' : 'Nuova consegna')].join(
+          ' · ',
+        ),
+        destination: outcome ? 'passaporto' : 'cruscotto',
+      })),
+    );
 }
 
 // The caller has checked scope and holds the course lock for this transaction.

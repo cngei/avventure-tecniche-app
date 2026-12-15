@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { ZodError } from 'zod';
 import { db } from '#lib/server/db.ts';
 import { profili } from '#lib/server/schema.ts';
-import { approved } from '#lib/server/auth.ts';
+import { approved, effectiveProfile } from '#lib/server/auth.ts';
 import { dashboard, publicProfile, available } from '#lib/server/dashboard.ts';
 import { changeCourse } from '#lib/server/course.ts';
 import { manage, updateProfile } from '#lib/server/profiles.ts';
@@ -26,8 +26,9 @@ export const actions = {
       action = String(f.getAll('action').at(-1));
     try {
       const removed = await db.transaction(async (tx) => {
-        const [p] = await tx.select().from(profili).where(eq(profili.user_id, id)).for('update');
-        if (!p) error(401);
+        const [stored] = await tx.select().from(profili).where(eq(profili.user_id, id)).for('update');
+        if (!stored || stored.keycloak_admin !== locals.profile?.keycloak_admin) error(401);
+        const p = effectiveProfile(stored);
         if (action === 'profile') return updateProfile(tx, p, f);
         approved(p);
         if (action === 'manage') return manage(tx, p, f);
@@ -38,7 +39,10 @@ export const actions = {
       if (removed) await removePhoto(removed);
       if (action === 'profile') {
         const [profile] = await db.select().from(profili).where(eq(profili.user_id, id));
-        locals.profile = profile;
+        locals.profile =
+          profile && profile.keycloak_admin === locals.profile?.keycloak_admin
+            ? effectiveProfile(profile)
+            : null;
       }
       return { success: true };
     } catch (e) {

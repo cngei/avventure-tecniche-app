@@ -7,7 +7,33 @@ import { db } from './db';
 import { profili, sessions } from './schema';
 import { config } from './config';
 
-export type Profile = typeof profili.$inferSelect;
+type StoredProfile = typeof profili.$inferSelect;
+export type Profile = Omit<StoredProfile, 'ruolo'> & { ruolo: StoredProfile['ruolo'] | 'admin' };
+
+// Preserve the local assignment while Keycloak grants elevated access.
+export function effectiveProfile(p: StoredProfile): Profile {
+  return p.keycloak_admin
+    ? { ...p, ruolo: 'admin', approvato: true, revocato: false, corso: null, ambito: null }
+    : p;
+}
+
+export function isKeycloakAdmin(
+  token: Record<string, unknown>,
+  issuer: string,
+  subject: string,
+  clientId: string,
+) {
+  if (
+    token.active !== true ||
+    token.sub !== subject ||
+    token.iss !== issuer ||
+    token.client_id !== clientId
+  )
+    error(401, 'Identità Keycloak non valida.');
+  const realm = z.object({ roles: z.array(z.string()) }).safeParse(token.realm_access);
+  return realm.success && realm.data.roles.includes('ADMIN_AT27');
+}
+
 export function approved(p: Profile | null) {
   if (!p?.approvato || p.revocato) error(403, 'Accesso non autorizzato');
   return p;
@@ -97,19 +123,32 @@ export async function session(cookies: Cookies) {
         eq(profili.issuer, config().KEYCLOAK_ISSUER),
       ),
     );
-  return row?.p ?? null;
+  return row ? effectiveProfile(row.p) : null;
 }
 export async function logout(cookies: Cookies) {
   const token = cookies.get('at_session');
   cookies.delete('at_session', cookie(0));
   if (token) await db.delete(sessions).where(eq(sessions.hash, digest(token)));
 }
-export async function login(cookies: Cookies, p: Profile) {
+export async function login(cookies: Cookies, userId: string, admin: boolean) {
   await logout(cookies);
   const token = randomBytes(32).toString('hex'),
-    ttl = 8 * 3600;
-  await db
-    .insert(sessions)
-    .values({ user_id: p.user_id, hash: digest(token), expires: new Date(Date.now() + ttl * 1000) });
+    ttl = admin ? 3600 : 8 * 3600;
+  await db.transaction(async (tx) => {
+    // Serialize concurrent logins. No existing session may inherit a change in privileges.
+    const [current] = await tx
+      .select({ admin: profili.keycloak_admin })
+      .from(profili)
+      .where(eq(profili.user_id, userId))
+      .for('update');
+    if (!current) error(401);
+    if (current.admin !== admin) {
+      await tx.delete(sessions).where(eq(sessions.user_id, userId));
+      await tx.update(profili).set({ keycloak_admin: admin }).where(eq(profili.user_id, userId));
+    }
+    await tx
+      .insert(sessions)
+      .values({ user_id: userId, hash: digest(token), expires: new Date(Date.now() + ttl * 1000) });
+  });
   cookies.set('at_session', token, cookie(ttl));
 }

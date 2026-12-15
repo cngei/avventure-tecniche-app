@@ -9,6 +9,7 @@ import {
   consegne,
   schede,
   profili,
+  approvedProfile,
   milestones,
   riunioni,
   attivita,
@@ -21,7 +22,7 @@ import {
   equipaggio,
   capi,
 } from './schema';
-import { type Profile, approved } from './auth';
+import { type Profile, approved, effectiveProfile } from './auth';
 import { taken } from './profiles';
 import { questions } from './questions';
 import { readCourse } from './course';
@@ -167,18 +168,18 @@ export async function dashboard(p: Profile, url: URL) {
           .select()
           .from(profili)
           .orderBy(desc(profili.creato_il))
-          .then((rows) => rows.map(publicProfile))
+          .then((rows) => rows.map((p) => publicProfile(effectiveProfile(p))))
       : [],
     crew
       ? db
           .select({ p: profili, bio: equipaggio })
           .from(profili)
           .leftJoin(equipaggio, eq(profili.user_id, equipaggio.user_id))
-          .where(eq(profili.approvato, true))
+          .where(approvedProfile)
           .orderBy(profili.cognome)
           .then((rows) =>
             rows.map(({ p, bio }) => ({
-              ...publicProfile(p),
+              ...publicProfile(effectiveProfile(p)),
               perche: bio?.perche,
               posso: bio?.posso,
               cerco: bio?.cerco,
