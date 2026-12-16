@@ -43,6 +43,13 @@
       "when": 1797402500000,
       "tag": "0005_catalogo_cn27",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797420000000,
+      "tag": "0006_riunioni_a_casa",
+      "breakpoints": true
     }
   ]
 }
