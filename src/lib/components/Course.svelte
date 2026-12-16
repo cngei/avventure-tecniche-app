@@ -6,6 +6,7 @@
   import Sheet from './Sheet.svelte';
   import { onMount } from 'svelte';
   import Planning from './Planning.svelte';
+  import Spunti from './Spunti.svelte';
   let { a }: { a: Dashboard } = $props();
   const r = $derived(a.course);
   const c = $derived(r?.c);
@@ -66,7 +67,12 @@
           Torna al tuo corso
         </a>{/if}
     </div>{/if}
-  {#if a.view === 'scheda'}{#key c.specialita[0]}<Sheet {a} {r} />{/key}
+  {#if a.view === 'scheda'}<Spunti
+      {a}
+      ids={['protagonismo', 'brave', 'ruoli', 'po', 'restituzione']}
+      titolo="Prima di scrivere: i requisiti"
+      nota="Tocca per leggere la regola in due minuti."
+    />{#key c.specialita[0]}<Sheet {a} {r} />{/key}
   {:else if a.view === 'capi'}
     <div class="panel form">
       <h2>
@@ -130,7 +136,13 @@
         {#each r.sheet.domande_livello ?? [] as q}<li>{q}</li>{/each}
       </ol>
     </details>
-    <Planning {r} bind:begin />
+    <Spunti
+      {a}
+      ids={['costruire', 'tecnica', 'protagonismo', 'brave', 'ruoli', 'restituzione', 'postura']}
+      titolo="Mentre costruisci i momenti"
+      nota="Lancio, sviluppo, conclusione: tocca per le regole."
+    />
+    <Planning {a} {r} bind:begin />
     {#if next && next.key !== 'abstract' && r.editable}
       {@const needs = missing(next.key, r.rows, r.agenda, r.items, r.plan, a.today)}
       {@const revision = r.rows.find((x) => x.tipo === next.key)}

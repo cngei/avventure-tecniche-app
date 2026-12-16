@@ -6,7 +6,11 @@
   import { timeline, timetable, clock, dayBounds, cost, euro } from '../domain';
   import type { Dashboard } from '../server/dashboard';
   import Moment from './Moment.svelte';
-  let { r, begin = $bindable() }: { r: NonNullable<Dashboard['course']>; begin: string } = $props();
+  let {
+    a,
+    r,
+    begin = $bindable(),
+  }: { a: Dashboard; r: NonNullable<Dashboard['course']>; begin: string } = $props();
   let c = $derived(r.c);
   let reflection = $state<number | undefined>(untrack(() => r.plan?.rielaborazione_min ?? undefined));
   let times = $derived(timeline(r.agenda, c.ambito, reflection, begin));
@@ -160,4 +164,4 @@
     </tbody>
   </table>
 </section>
-<Requirements {r} bind:reflection />
+<Requirements {a} {r} bind:reflection />
