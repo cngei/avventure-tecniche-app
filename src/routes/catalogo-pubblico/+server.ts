@@ -1,0 +1,83 @@
+import { json } from '@sveltejs/kit';
+import { sql } from 'drizzle-orm';
+import { db } from '#lib/server/db.ts';
+import type { RequestHandler } from './$types';
+
+// Elenco pubblico dei corsi per il catalogo. Contiene solo testi già approvati dai Responsabili
+// e nessun dato personale: per ogni corso la specialità principale e, se l'abstract è approvato,
+// cosa si fa, output, prova di PO, impegno fisico, requisiti ed etichette.
+const query = sql`
+  select coalesce(jsonb_agg(r order by r->>'corso'), '[]'::jsonb) as elenco
+  from (
+    select jsonb_strip_nulls(jsonb_build_object(
+      'corso', c.codice,
+      'principale', c.specialita[1],
+      'specialita_collegate', (
+        select case when count(*) = 0 then null else jsonb_agg(x.sp order by x.ord) end
+        from (
+          select t.sp, t.ord
+          from jsonb_array_elements_text(
+                 case when jsonb_typeof(s.dati->'specialita_collegate') = 'array' then s.dati->'specialita_collegate' else '[]'::jsonb end
+               ) with ordinality as t(sp, ord)
+          join specialita_suggerite sg on sg.corso = c.codice and sg.specialita = t.sp
+          where t.sp <> c.specialita[1]
+          order by t.ord
+          limit 2
+        ) x
+      ),
+      'domande_livello', (
+        select case when count(*) = 3 and bool_and(length(btrim(t.q)) between 8 and 220)
+                    then jsonb_agg(btrim(t.q) order by t.ord) else null end
+        from (
+          select t0.q, t0.ord
+          from jsonb_array_elements_text(
+                 case when jsonb_typeof(s.dati->'domande_livello') = 'array' then s.dati->'domande_livello' else '[]'::jsonb end
+               ) with ordinality as t0(q, ord)
+          where length(btrim(t0.q)) > 0
+          order by t0.ord
+          limit 3
+        ) t
+      ),
+      'cosa',   nullif(left(btrim(s.dati->>'cosa'), 1500), ''),
+      'output', nullif(left(btrim(s.dati->>'output'), 1500), ''),
+      'fisico', case when s.dati->>'fisico' in ('Basso','Medio','Alto') then s.dati->>'fisico' end,
+      'capacita', (
+        select case when count(*) = 0 then null else jsonb_agg(q.l) end
+        from (
+          select left(btrim(x), 140) as l
+          from regexp_split_to_table(coalesce(s.dati->>'capacita', ''), E'\\r?\\n') as x
+          where length(btrim(x)) > 0
+          limit 6
+        ) q
+      ),
+      'etichette', (
+        select case when count(*) = 0 then null else jsonb_agg(z.e order by z.ord) end
+        from (
+          select t.e, min(t.ord) as ord
+          from jsonb_array_elements_text(
+                 case when jsonb_typeof(s.dati->'etichette') = 'array' then s.dati->'etichette' else '[]'::jsonb end
+               ) with ordinality as t(e, ord)
+          where t.e in ('acqua','fuoco','costruire','cura','racconto','natura','squadra','fatica','impegno per gli altri','scoperta')
+          group by t.e
+          order by min(t.ord)
+          limit 3
+        ) z
+      ),
+      'prova_n', pr.n,
+      'prova',   pr.testo
+    )) as r
+    from corsi c
+    left join schede s on s.corso = c.codice and s.stato = 'approvata'
+    left join lateral (
+      select p.n, p.testo from prove_po p
+      where p.specialita = c.specialita[1] and p.n between 1 and 3 and p.n::text = s.dati->>'prova_n'
+    ) pr on true
+  ) z
+`;
+
+export const GET: RequestHandler = async () => {
+  const { rows } = await db.execute<{ elenco: unknown }>(query);
+  return json(rows[0]?.elenco ?? [], {
+    headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' },
+  });
+};
