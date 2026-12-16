@@ -45,6 +45,10 @@
           bind:value={reflection}
         />
       </label>
+      <p class="note">
+        Parlano i ragazzi: cosa ho imparato, cosa porto via. L’adulto ascolta e tiene il tempo. Il
+        momento è già nel programma: scrivi solo quanto dura.
+      </p>
       {@render help('output')}
       <p class="note">
         Non è la frase dell’abstract. Qui scrivi, nero su bianco, l’oggetto o il risultato che la

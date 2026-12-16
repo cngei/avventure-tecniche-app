@@ -54,6 +54,11 @@
         </button>{/if}
     </div>
   </form>
+  <p class="note">
+    È come ti presenti agli altri nell’equipaggio: una foto e tre righe. Si salva da sola e puoi
+    cambiarla quando vuoi: foto, tre righe e anche i tuoi dati. L’email è quella con cui hai fatto
+    l’accesso e non si cambia da qui.
+  </p>
   <a href="/?v=equipaggio">Guarda chi c’è a bordo →</a>
 {:else}
   <h1 class="display h1">{full ? 'L’equipaggio' : 'La rubrica'}</h1>
@@ -71,8 +76,14 @@
     </a>
   </div>
   <details class="panel">
-    <summary>Corsi gemelli</summary>{#each twins as [x, y, name]}<p>{name} · {x} e {y}</p>{/each}
+    <summary>Corsi gemelli</summary>
+    <p class="note">
+      Stessa tecnica in due contesti. Mettetevi d’accordo su prove, materiali e livello, così il ragazzo
+      che li fa entrambi non ripete la stessa cosa.
+    </p>
+    {#each twins as [x, y, name]}<p>{name} · {x} e {y}</p>{/each}
   </details>
+  <p class="note">Qui compaiono solo le persone approvate.</p>
   <label>Cerca per nome, sezione o corso<input type="search" bind:value={q} /></label>
   <div class:grid3={full} class:list={!full}>
     {#each a.directory.filter( (r) => norm([r.nome, r.cognome, r.sezione, r.corso, a.arc.find((c) => c.codice === r.corso)?.nome].join(' ')).includes(norm(q)) ) as r}

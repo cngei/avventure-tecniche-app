@@ -19,7 +19,10 @@
     </label>
     <label>Perché ti serve<textarea name="motivo" maxlength="1500"></textarea></label>
     <label>Serve una risposta entro<input type="date" name="entro" min={a.today} /></label>
-    <p class="note">Dopo cinque giorni lavorativi senza risposta la domanda passa ai Responsabili AT.</p>
+    <p class="note">
+      Appena la pubblichi arriva una mail al tuo Responsabile di Contesto. Se entro 5 giorni lavorativi
+      nessuno risponde, sale ai Responsabili AT.
+    </p>
     <button class="btn" name="action" value="ask">Pubblica la domanda</button>
   </form>
 {/if}

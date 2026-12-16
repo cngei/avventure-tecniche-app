@@ -19,6 +19,9 @@
 
 {#if a.view === 'po'}
   <h1 class="display h1">Le prove PO</h1>
+  <p class="note">
+    Servono per scegliere la specialità giusta e capire che cosa deve portarsi a casa un ragazzo.
+  </p>
   <div class="row">
     <label>Cerca nelle prove<input type="search" bind:value={q} /></label>
     <label>
@@ -51,6 +54,9 @@
         <article class="panel form">
           <span class="kicker">{s.area} · {s.jolly ? 'Jolly' : s.tipo}</span>
           <h2>{s.nome}</h2>
+          {#if s.jolly}<p class="note">
+              Specialità jolly: la prova si costruisce su misura con il Reparto, non ha prove fisse.
+            </p>{/if}
           {#if s.obiettivo}<div>{s.obiettivo}</div>{/if}
           <ol>
             {#each proofs as p}<li>{p.testo}</li>{/each}
