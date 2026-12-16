@@ -5,13 +5,14 @@ import type { RequestHandler } from './$types';
 
 // Elenco pubblico dei corsi per il catalogo. Contiene solo testi già approvati dai Responsabili
 // e nessun dato personale: per ogni corso la specialità principale e, se l'abstract è approvato,
-// cosa si fa, output, prova di PO, impegno fisico, requisiti ed etichette.
+// titolo, cosa si fa, output, prova di PO, impegno fisico, requisiti ed etichette.
 const query = sql`
   select coalesce(jsonb_agg(r order by r->>'corso'), '[]'::jsonb) as elenco
   from (
     select jsonb_strip_nulls(jsonb_build_object(
       'corso', c.codice,
       'principale', c.specialita[1],
+      'titolo', nullif(left(btrim(s.dati->>'titolo'), 80), ''),
       'specialita_collegate', (
         select case when count(*) = 0 then null else jsonb_agg(x.sp order by x.ord) end
         from (
