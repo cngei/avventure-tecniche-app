@@ -127,6 +127,10 @@
     {@const next = nextStage(r.rows)}
     <details class="panel">
       <summary>Abstract · {r.sheet.titolo || 'Da scrivere'}</summary>
+      <p class="note">
+        Sono i campi dell’abstract, quelli che vedono i ragazzi e i Capi Reparto: qui in sola lettura,
+        per controllare che la scheda sia coerente. Finiscono anche nel file Word.
+      </p>
       <p>{r.sheet.cosa}</p>
       <p>{r.sheet.output}</p>
       <p>{c.specialita[0]} · {r.sheet.prova}</p>

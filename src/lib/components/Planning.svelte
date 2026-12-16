@@ -60,6 +60,11 @@
     />
   </label>
   <h2 class="h2">Il time table del corso</h2>
+  <p class="note">
+    {r.agenda.length
+      ? 'Si compone da solo mentre aggiungi i momenti, dentro gli orari fissi. In rosso quello che non li rispetta.'
+      : 'Quando aggiungi i momenti, qui compare il time table della giornata.'}
+  </p>
   <div class="list">
     {#each timetable(r.agenda, c.ambito, reflection, begin) as t}
       <div class="item">
@@ -99,6 +104,12 @@
   {/if}
 {/each}
 <h2 class="h2">Materiali del corso</h2>
+<p class="note">
+  Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove
+  si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l’app. Se un materiale lo portano i
+  ragazzi da casa, spunta la casella: non entra nel budget.
+</p>
+{#if !r.items.length}<p class="note">Nessun materiale: se non serve niente, va bene così.</p>{/if}
 {#each [...r.items, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}
   <form method="post" use:editor={!!m} class="panel">
     <input type="hidden" name="corso" value={c.codice} /><input
@@ -137,8 +148,8 @@
       </div>
       <div class="row">
         <label class="pick">
-          <input type="checkbox" name="da_casa" checked={m?.da_casa} />Lo portano i ragazzi da casa ·
-          senza costo
+          <input type="checkbox" name="da_casa" checked={m?.da_casa} />Lo portano i ragazzi da casa · a
+          carico dei ragazzi: non entra nel budget
         </label>
         <label>Link per l’acquisto<input type="url" name="link" value={m?.link ?? ''} /></label>
         <label class="unit-cost">
@@ -156,6 +167,13 @@
 {/each}
 <section class="panel scroll">
   <h2 class="h2">Totali per tutto il campo</h2>
+  <p class="note">
+    Riutilizzabile = serve una volta per istanza. Monouso, di recupero e il resto si rinnovano ogni
+    giorno ({c.giorni}).
+  </p>
+  {#if !totals.length}<p class="note">
+      Quando aggiungi i materiali, qui compaiono i totali per tutto il campo.
+    </p>{/if}
   <table>
     <thead><tr><th>Materiale</th><th>Per istanza</th><th>Totale</th><th>Costo</th></tr></thead><tbody>
       {#each totals as m}<tr>
