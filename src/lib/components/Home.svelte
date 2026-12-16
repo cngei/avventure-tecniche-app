@@ -86,6 +86,10 @@
             {current.taken ? 'Maestro a bordo' : 'Senza Maestro'} · {current.total}/6 timbri
           </p>
         </div>{/if}
+      <p class="note">
+        Sono 6 timbri, uno per consegna. Quando il pezzo è pronto premi «Consegno»: il timbro si accende
+        e il tuo Responsabile di Contesto riceve una mail.
+      </p>
       <a class="kicker" href="/?v=calendario">Le prossime tappe →</a>
       <section class="scad">
         {#each a.dates.filter((d) => (d.data_fine || d.data) >= a.today).slice(0, 5) as d, i}

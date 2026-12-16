@@ -80,6 +80,10 @@
           c.istanze * 2}
       </h2>
       <p>Servono due Capi per istanza. Potete iniziare a progettare già in due.</p>
+      <p class="note">
+        Nessun nome ancora? Aggiungi chi hai in mente anche solo come ipotesi: lo stato dice a che punto
+        sei.
+      </p>
       {#if a.p.ruolo === 'admin'}<a href="/?v=istanze">Gestisci istanze e iscritti →</a>{/if}
     </div>
     {#each [...r.people, ...(r.editable ? [null] : [])] as person (person?.id ?? 'new')}
@@ -189,6 +193,7 @@
         <div><small>PER ISTANZA</small><b>{euro(b?.per_istanza)}</b></div>
         <div><small>TETTO DEL CORSO</small><b class="emphasis">{euro(b?.tetto)}</b></div>
       </div>
+      {#if b?.tetto == null}<p class="note">Per questo corso non c'è un budget assegnato.</p>{/if}
       <p class="note">
         Il tetto copre tutte le istanze per {c.giorni} giorni · {Number(
           (((c.ragazzi_per_istanza * (c.capi_corso ?? c.istanze * 2)) / 2) * c.giorni).toFixed(1),
@@ -221,6 +226,10 @@
           {m.nome} · {v.total} pezzi <b>{v.euro == null ? 'Costo mancante' : euro(v.euro)}</b>
         </div>
       {/each}
+      {#if !r.items.some((m) => m.nome.trim() && !m.da_casa)}<p class="note">
+          Ancora niente: i materiali che inserisci in «Il corso» compaiono qui con il loro costo.
+        </p>{/if}
+      <p class="note">Per aggiungere o cambiare un materiale vai in «Il corso».</p>
       <a href={'/?v=corso&c=' + c.codice}>Materiali del corso →</a>
     </section>
   {/if}

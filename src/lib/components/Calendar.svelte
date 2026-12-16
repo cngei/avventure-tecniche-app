@@ -6,6 +6,10 @@
 
 {#if a.view === 'riunioni'}
   <h1 class="display h1">Le riunioni</h1>
+  <p class="note">
+    Ogni riunione dura circa 2 ore e ha una scaletta consigliata: ordine, tempi e passi. Le riunioni non
+    hanno una data, le scadenze sì: sono nel calendario. Clicca una riunione per aprirla.
+  </p>
   {#each a.meetings as m}
     {@const agenda = a.activities.filter((v) => v.riunione_id === m.id)}
     <details class="panel form" id={'meeting-' + m.id}>
