@@ -7,8 +7,10 @@
 {#if a.view === 'riunioni'}
   <h1 class="display h1">Le riunioni</h1>
   <p class="note">
-    Ogni riunione dura circa 2 ore e ha una scaletta consigliata: ordine, tempi e passi. Le riunioni non
-    hanno una data, le scadenze sì: sono nel calendario. Clicca una riunione per aprirla.
+    Calendario, ordini del giorno e attività sono proposte di lavoro: come impostare in modo proficuo lo
+    staff e il lavoro di squadra lo decidete voi. Restano reali le scadenze delle consegne e i sei
+    requisiti non negoziabili. Le riunioni non hanno una data, le scadenze sì: sono nel calendario.
+    Clicca una riunione per aprirla.
   </p>
   {#each a.meetings as m}
     {@const agenda = a.activities.filter((v) => v.riunione_id === m.id)}
@@ -20,6 +22,10 @@
       </span>
 
       <b>{m.obiettivo ?? ''}</b>
+      {#if m.prima}<h3>A casa, prima</h3>
+        <ul>
+          {#each m.prima.split('\n').filter((x) => x.trim()) as line}<li>{line}</li>{/each}
+        </ul>{/if}
       <h3>Scaletta consigliata · {agenda.reduce((sum, x) => sum + (x.durata_min || 10), 0)} minuti</h3>
       {#each agenda as item, i}
         {@const start = agenda.slice(0, i).reduce((n, x) => n + (x.durata_min || 10), 0)}
@@ -32,6 +38,12 @@
           {#if item.esce}<p>Risultato · {item.esce}</p>{/if}
         </details>
       {/each}
+      {#each [['Cosa puoi chiedere', m.chiedi], ['A casa, dopo', m.dopo]] as [title, v]}{#if v}<h3>
+            {title}
+          </h3>
+          <ul>
+            {#each v.split('\n').filter((x) => x.trim()) as line}<li>{line}</li>{/each}
+          </ul>{/if}{/each}
       {#each [['Attesi', m.attesi], ['Se non succede', m.se_non_succede], ['Verso', m.verso], ['Note', m.note]] as [title, v]}{#if v}<div>
             <b>{title}</b> · {v}
           </div>{/if}{/each}
