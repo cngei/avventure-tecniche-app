@@ -36,6 +36,13 @@
       "when": 1797370087241,
       "tag": "0004_sample_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797402500000,
+      "tag": "0005_catalogo_cn27",
+      "breakpoints": true
     }
   ]
 }
