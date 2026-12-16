@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import Esito from './Esito.svelte';
   import { stages, type Delivery } from '../domain';
   import type { Dashboard } from '../server/dashboard';
   let { a }: { a: Dashboard } = $props();
@@ -19,26 +19,7 @@
       <a href={'/scheda/' + d.corso} download>Scarica Word</a>
     </div>
     {#if d.nota}<p>{d.nota}</p>{/if}
-    {#if a.p.ruolo !== 'settore' && d.stato !== 'revisione'}
-      <form method="post" class="row" use:enhance>
-        <input type="hidden" name="action" value="review" />
-        <input type="hidden" name="corso" value={d.corso} />
-        <input type="hidden" name="id" value={d.id} />
-        <input type="hidden" name="giri" value={d.giri} />
-        <label>
-          Nota per il Maestro<textarea
-            name="nota"
-            required
-            maxlength="3000"
-            placeholder="Obbligatoria per chiedere modifiche"></textarea>
-        </label>
-        {#if d.stato === 'ok'}<button name="esito" value="riapri" class="btn alt sm">Riapri</button>
-        {:else}
-          <button name="esito" value="ok" class="btn sm" formnovalidate>Approva</button>
-          <button name="esito" value="revisione" class="btn alt sm">Chiedi revisione</button>
-        {/if}
-      </form>
-    {/if}
+    <Esito {d} ruolo={a.p.ruolo} />
   </article>
 {/snippet}
 <h2 class="h2">Consegne da leggere · {pending.length}</h2>

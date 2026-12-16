@@ -5,6 +5,7 @@
   import { labels, checks, type Abstract } from '../domain';
   import { esempiLivello, esempiGenerici } from '../livelli';
   import Spunti from './Spunti.svelte';
+  import Esito from './Esito.svelte';
   import type { Dashboard } from '../server/dashboard';
   let { a, r }: { a: Dashboard; r: NonNullable<Dashboard['course']> } = $props();
   const c = $derived(r.c),
@@ -57,6 +58,7 @@
           : 'Abstract consegnato, in lettura'}
     </h2>
     {#if row.nota}<p>{row.nota}</p>{/if}
+    <Esito d={row} ruolo={a.p.ruolo} />
   </section>{/if}
 {#if conflicts.length}<p class="panel warning">
     La stessa prova è già stata scelta in un altro contesto · {conflicts.join(', ')}

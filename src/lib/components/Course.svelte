@@ -2,8 +2,9 @@
   import type { Dashboard } from '../server/dashboard';
   import { enhance } from '$app/forms';
   import { editor } from '../forms';
-  import { states, cost, euro, nextStage, missing, delivered, dateLabel } from '../domain';
+  import { states, cost, euro, nextStage, missing, delivered, dateLabel, stages } from '../domain';
   import Sheet from './Sheet.svelte';
+  import Esito from './Esito.svelte';
   import { onMount } from 'svelte';
   import Planning from './Planning.svelte';
   import Spunti from './Spunti.svelte';
@@ -62,6 +63,14 @@
         ? 'Corso congelato e confermato'
         : 'Corso congelato, in attesa di conferma'}
     </p>{/if}
+  {#if a.p.ruolo === 'ambito' || a.p.ruolo === 'admin'}
+    {#each r.rows.filter((x) => x.tipo !== 'odp' && x.stato === 'consegnata' && (a.view !== 'scheda' || x.tipo !== 'abstract')) as d (d.id)}
+      <article class="panel form">
+        <b>Da leggere · {stages.find((s) => s.key === d.tipo)?.label}</b>
+        <Esito {d} ruolo={a.p.ruolo} />
+      </article>
+    {/each}
+  {/if}
   {#if a.p.ruolo !== 'maestro' || a.p.corso !== c.codice}<div class="note">
       Sola lettura · Scrive il Maestro del corso. {#if a.p.ruolo === 'maestro'}<a href="/?v=scheda">
           Torna al tuo corso
