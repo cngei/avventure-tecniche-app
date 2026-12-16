@@ -46,19 +46,47 @@
         />
       </label>
       {@render help('output')}
+      <p class="note">
+        Non è la frase dell’abstract. Qui scrivi, nero su bianco, l’oggetto o il risultato che la
+        pattuglia porta a casa: deciso prima del campo, verificabile a fine giornata, da raccontare,
+        mostrare o insegnare ad altri. Lo vediamo solo noi.
+      </p>
       <label>
-        Cosa resta in mano alla pattuglia<textarea bind:value={q.output_concreto}></textarea>
+        Cosa resta in mano alla pattuglia, in una o due frasi<textarea
+          bind:value={q.output_concreto}
+          placeholder="Per esempio: una scaletta di fuoco di bivacco scritta dalla pattuglia, con canti e tempi, pronta da riusare in Reparto"
+        ></textarea>
       </label>
       {@render help('livello')}
       <Spunti {a} ids={['protagonismo']} mini label="Protagonismo" />
+      <p class="note">
+        Scegli quello che somiglia di più al tuo corso. Non c’è un livello giusto: conta che sia onesto.
+      </p>
       {#each LIVELLI as [key, label, desc]}<label class="pick">
           <input type="radio" value={key} bind:group={q.livello} />
           {label} · {desc}
         </label>{/each}
       {@render help('scelta')}
-      <label>Quando decide la pattuglia?<textarea bind:value={q.scelta.cosa}></textarea></label>
+      <p class="note">
+        Qualunque livello tu abbia scelto, in un momento la pattuglia decide davvero. Esempio,
+        Pionierismo: decidono se il ponte sarà alto o basso.
+      </p>
+      <label>
+        Su cosa decidono?<textarea
+          bind:value={q.scelta.cosa}
+          placeholder="Per esempio: se il ponte sarà alto o basso"></textarea>
+      </label>
+      <p class="note">
+        Cosa cambia nella giornata, a seconda di cosa scelgono? Servono almeno due scelte diverse.
+      </p>
       {#each q.scelta.esiti.keys() as i}<div class="row">
-          <label>Esito {i + 1}<textarea bind:value={q.scelta.esiti[i]}></textarea></label>
+          <label>
+            Scelta {'ABCDE'[i]}<textarea
+              bind:value={q.scelta.esiti[i]}
+              placeholder={i === 0
+                ? 'Se sceglie il ponte alto: servono due legature in più e una prova di carico'
+                : 'Se sceglie il ponte basso: si passa subito alla prova di portata'}></textarea>
+          </label>
           {#if i >= 2}<button
               class="btn sm alt"
               type="button"
@@ -72,7 +100,7 @@
           type="button"
           onclick={() => q.scelta.esiti.push('')}
         >
-          + Esito
+          + un’altra scelta
         </button>{/if}
       {@render help('partecip')}
       <p>Scegli almeno due modi per partecipare.</p>
@@ -80,8 +108,14 @@
           <input type="checkbox" bind:group={q.modi} value={key} />
           {label} · {desc}
         </label>{/each}
-      <label>Un esempio di chi fa cosa<textarea bind:value={q.modi_dove}></textarea></label>
+      <label>
+        Un esempio: chi fa cosa?<textarea
+          bind:value={q.modi_dove}
+          placeholder="Per esempio: chi preferisce non parlare disegna la mappa del percorso mentre gli altri la raccontano"
+        ></textarea>
+      </label>
       {@render help('sdg')}
+      <p class="note">Obiettivi di sviluppo sostenibile · facoltativo, al massimo 2.</p>
       <div class="row">
         {#each [0, 1] as i}<label>
             Obiettivo {i + 1}<select bind:value={q.sdg[i]}>
@@ -94,7 +128,12 @@
             </select>
           </label>{/each}
       </div>
-      <label>Come ci lavorate?<textarea bind:value={q.sdg_come}></textarea></label>
+      <label>
+        Come, nel concreto, il corso lo tocca? Solo se ne hai scelto uno<textarea
+          bind:value={q.sdg_come}
+          placeholder="Per esempio: la pattuglia cucina con quello che c’è e non spreca niente"
+        ></textarea>
+      </label>
     </section>
     <section class="panel form">
       <h2 class="h2">Piano B, sicurezza e benessere</h2>
@@ -110,14 +149,45 @@
     <section class="panel form">
       <h2 class="h2">Scheda attività per il Reparto</h2>
       {@render help('attivita')}
-      <label>Titolo dell’attività<input bind:value={q.att.titolo} /></label>
-      <label>Obiettivi<textarea bind:value={q.att.obiettivi}></textarea></label>
-      <label>Cosa fa il Reparto<textarea bind:value={q.att.cosa}></textarea></label>
-      <h3>Scaletta · {q.att.scaletta.reduce((n, x) => n + (Number(x.min) || 0), 0)} min</h3>
+      <p class="note">
+        Al rientro è la <b>pattuglia</b> che propone al suo Reparto un’attività su quello che ha imparato,
+        e la conduce. Questa scheda deve bastarle per farlo senza di te. Scrivila completa, non riassunta:
+        noi Responsabili la leggiamo per capire se funziona.
+      </p>
+      <label>
+        Titolo dell’attività<input
+          bind:value={q.att.titolo}
+          placeholder="Per esempio: La serata dei fuochi del Reparto"
+        />
+      </label>
+      <label>
+        Gli obiettivi · cosa vuole che il Reparto provi o impari<textarea
+          bind:value={q.att.obiettivi}
+          placeholder="Due o tre obiettivi concreti. Per esempio: accendere il fuoco con un solo fiammifero; capire perché la legna si dispone così"
+        ></textarea>
+      </label>
+      <label>
+        Cosa si fa · la descrizione intera<textarea
+          bind:value={q.att.cosa}
+          placeholder="Come comincia, cosa fa la pattuglia, cosa fanno gli altri ragazzi, come finisce. Chi legge deve poterla immaginare"
+        ></textarea>
+      </label>
+      <h3>
+        La scaletta con i tempi · {q.att.scaletta.reduce((n, x) => n + (Number(x.min) || 0), 0)} min
+      </h3>
+      <p class="note">Passaggio per passaggio, con i minuti. Almeno tre.</p>
       {#each q.att.scaletta as step, i (step)}
         <div class="row">
           <label>Minuti<input type="number" min="0" max="1440" bind:value={step.min} /></label>
-          <label>Passo {i + 1}<textarea bind:value={step.cosa}></textarea></label>
+          <label>
+            Passaggio {i + 1}<textarea
+              bind:value={step.cosa}
+              placeholder={[
+                'Come comincia: cosa dice e fa la pattuglia per aprire',
+                'Il cuore: cosa si fa, chi fa cosa',
+                'Come finisce: cosa resta al Reparto',
+              ][i] ?? 'Cosa si fa in questo passaggio'}></textarea>
+          </label>
           {#if q.att.scaletta.length > 3}<button
               class="btn alt sm"
               type="button"
@@ -132,10 +202,19 @@
         type="button"
         onclick={() => q.att.scaletta.push({ min: '', cosa: '' })}
       >
-        + Passo dell’attività
+        + un altro passaggio
       </button>
-      <label>Materiali necessari<textarea bind:value={q.att.materiali}></textarea></label>
-      <label>Quanto può essere utile al Reparto?<textarea bind:value={q.att.utilita}></textarea></label>
+      <label>
+        I materiali · cosa serve, quanto, dove si trova<textarea
+          bind:value={q.att.materiali}
+          placeholder="Per esempio: legna secca, 3 fiammiferi a testa, un telo. Si trova in Reparto"
+        ></textarea>
+      </label>
+      <label>
+        Quanto può essere utile al Reparto · e perché<textarea
+          bind:value={q.att.utilita}
+          placeholder="Cosa porta al Reparto, quando conviene riproporla, cosa cambia dopo"></textarea>
+      </label>
       {#if r.editable}<button class="btn">Salva piano</button>{/if}
     </section>
   </fieldset>
