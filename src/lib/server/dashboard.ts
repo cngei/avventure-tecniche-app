@@ -158,6 +158,7 @@ export async function dashboard(p: Profile, url: URL) {
     figures,
     specs,
     proofs,
+    spunti,
   ] = await Promise.all([
     planning && code ? readCourse(p, code, view) : null,
     guide || ['ambiti', 'vademecum', 'spunti', 'vademecum-archivio'].includes(view)
@@ -202,6 +203,7 @@ export async function dashboard(p: Profile, url: URL) {
       : [],
     po ? db.select().from(specialita).orderBy(specialita.area, specialita.ordine) : [],
     po ? db.select().from(prove).orderBy(prove.n) : [],
+    ['scheda', 'corso'].includes(view) ? document('spunti') : null,
   ]);
   return {
     p: publicProfile(p),
@@ -222,6 +224,7 @@ export async function dashboard(p: Profile, url: URL) {
     figures,
     specs,
     proofs,
+    spunti,
     today: today(),
   };
 }
