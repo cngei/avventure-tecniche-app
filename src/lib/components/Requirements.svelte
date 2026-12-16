@@ -3,10 +3,12 @@
   import { defaults, INFO, LIVELLI, MODI, SDG } from '../planning';
   import type { Dashboard } from '../server/dashboard';
   import { editor } from '../forms';
+  import Spunti from './Spunti.svelte';
   let {
+    a,
     r,
     reflection = $bindable(),
-  }: { r: NonNullable<Dashboard['course']>; reflection: number | undefined } = $props();
+  }: { a: Dashboard; r: NonNullable<Dashboard['course']>; reflection: number | undefined } = $props();
   let q = $state(untrack(() => defaults(r.plan?.requisiti)));
   const backup = $derived(
     r.plan?.piano_b
@@ -48,6 +50,7 @@
         Cosa resta in mano alla pattuglia<textarea bind:value={q.output_concreto}></textarea>
       </label>
       {@render help('livello')}
+      <Spunti {a} ids={['protagonismo']} mini label="Protagonismo" />
       {#each LIVELLI as [key, label, desc]}<label class="pick">
           <input type="radio" value={key} bind:group={q.livello} />
           {label} · {desc}

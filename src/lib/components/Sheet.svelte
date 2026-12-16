@@ -4,6 +4,7 @@
   import { editor } from '../forms';
   import { labels, checks, type Abstract } from '../domain';
   import { esempiLivello, esempiGenerici } from '../livelli';
+  import Spunti from './Spunti.svelte';
   import type { Dashboard } from '../server/dashboard';
   let { a, r }: { a: Dashboard; r: NonNullable<Dashboard['course']> } = $props();
   const c = $derived(r.c),
@@ -41,7 +42,10 @@
 {#snippet help(text: string, example?: string)}
   <details class="fh">
     <summary>Come si scrive</summary>
-    <div>{text}{#if example} <em>Esempio: {example}</em>{/if}</div>
+    <div>
+      {text}{#if example}
+        <em>Esempio: {example}</em>{/if}
+    </div>
   </details>
 {/snippet}
 {#if row}<section class="panel" class:highlight={row.stato === 'ok'}>
@@ -106,25 +110,42 @@
   <input type="hidden" name="principal" value={principal} />
   <fieldset class="form" disabled={!r.editable}>
     <label>
-      1 · Titolo del corso<input name="titolo" bind:value={d.titolo} placeholder="Un titolo per i ragazzi" />
+      1 · Titolo del corso<input
+        name="titolo"
+        bind:value={d.titolo}
+        placeholder="Un titolo per i ragazzi"
+      />
     </label>
-    {@render help('Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».', '«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».')}
+    {@render help(
+      'Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».',
+      '«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».',
+    )}
     <label>
       2 · Cosa si fa · 2-3 frasi che fanno venire voglia<textarea
         name="cosa"
         bind:value={d.cosa}
         placeholder="Racconta alla pattuglia la giornata in almeno 60 caratteri"></textarea>
     </label>
-    {@render help('È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.', '«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»')}
+    {@render help(
+      'È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.',
+      '«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»',
+    )}
     <label>
       3 · Cosa si porta a casa · l'output, in due righe<textarea
         name="output"
         bind:value={d.output}
         placeholder="Che cosa sapranno fare alla fine? Almeno 30 caratteri"></textarea>
     </label>
-    {@render help('Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.', '«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»')}
-    <h2 class="h2">4 · Prova di PO · {principal || 'Da definire'}</h2>
-    {@render help('Una delle tre prove della specialità principale. Al rientro il Capo Reparto riconosce la prova svolta. Scegli quella che il tuo corso copre davvero e, se serve, scrivi in una riga come la copre. Prima di scegliere leggi la specialità: Sapere, Saper fare, Saper essere.')}
+    {@render help(
+      'Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.',
+      '«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»',
+    )}
+    <h2 class="h2">
+      4 · Prova di PO · {principal || 'Da definire'}<Spunti {a} ids={['po']} mini />
+    </h2>
+    {@render help(
+      'Una delle tre prove della specialità principale. Al rientro il Capo Reparto riconosce la prova svolta. Scegli quella che il tuo corso copre davvero e, se serve, scrivi in una riga come la copre. Prima di scegliere leggi la specialità: Sapere, Saper fare, Saper essere.',
+    )}
     {#if r.editable}<p>Scegli una prova di PO tra le prime tre della specialità principale.</p>
       {#each proofList as p}
         <label class="pick">
@@ -136,8 +157,12 @@
         </p>{/each}
     {:else}<p>Prova di PO · {n || ''} {d.prova || 'Da scegliere'}</p>{/if}
     <label>Note sulla prova<textarea name="prova_note" bind:value={d.prova_note}></textarea></label>
-    {#if r.suggestions.length && (r.editable || linked.length)}<h3>Specialità collegate · da 0 a 2, la prima conta di più</h3>
-      {@render help('Sono le altre specialità di PO che il tuo corso tocca davvero, oltre alla principale. Nel catalogo servono a collegare il tuo corso agli altri: scegline solo se sono vere, metti prima quella che pesa di più. Puoi anche non sceglierne nessuna.')}
+    {#if r.suggestions.length && (r.editable || linked.length)}<h3>
+        Specialità collegate · da 0 a 2, la prima conta di più
+      </h3>
+      {@render help(
+        'Sono le altre specialità di PO che il tuo corso tocca davvero, oltre alla principale. Nel catalogo servono a collegare il tuo corso agli altri: scegline solo se sono vere, metti prima quella che pesa di più. Puoi anche non sceglierne nessuna.',
+      )}
       <div class="row">
         {#each r.suggestions as s}<button
             class="btn sm"
@@ -157,7 +182,9 @@
         <option value="">Scegli</option><option>Basso</option><option>Medio</option><option>Alto</option>
       </select>
     </label>
-    {@render help('Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.')}
+    {@render help(
+      'Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.',
+    )}
     <label>
       6 · Cosa vi serve per partire · cosa deve già saper fare un ragazzo<textarea
         name="capacita"
@@ -165,9 +192,14 @@
         placeholder="Indica le capacità necessarie. Se non ci sono prerequisiti, scrivi «Niente»."
       ></textarea>
     </label>
-    {@render help('Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Niente». Se non sai ancora cosa serve, lascia il campo vuoto: nel catalogo non compare niente e se ne parla con gli AT. Quando una capacità vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all\'iscrizione: non si fa nessun test il primo giorno.', '«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»')}
+    {@render help(
+      "Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Niente». Se non sai ancora cosa serve, lascia il campo vuoto: nel catalogo non compare niente e se ne parla con gli AT. Quando una capacità vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.",
+      '«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»',
+    )}
     <h3>7 · Etichette · da una a tre, la prima è la principale</h3>
-    {@render help('Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata. Spunta per prima l\'etichetta che descrive meglio il corso: conta di più della seconda e della terza.')}
+    {@render help(
+      "Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata. Spunta per prima l'etichetta che descrive meglio il corso: conta di più della seconda e della terza.",
+    )}
     <div class="row">
       {#each labels as t}<button
           class="btn sm"
@@ -182,7 +214,10 @@
     </div>
     {#each tags as t}<input type="hidden" name="etichette" value={t} />{/each}
     <h3>8 · Le tre domande del livello · sì o no, per capire a che punto è la pattuglia</h3>
-    {@render help('Servono ai Capi Reparto per capire con che livello arriva la pattuglia e per formare gruppi che si abbinano bene. Scrivi tre domande concrete su cose che si possono verificare, tutte specifiche del tuo corso, a cui si risponde sì o no. Una sola cosa per domanda (niente «e... e...»), con parole da ragazzo di 12-16 anni. Mettile in scala, dalla più facile alla più difficile: la pattuglia si ferma al primo «no» e i «sì» successivi non contano. «Sì» vale solo se è vero per la maggior parte della pattuglia. Niente domande vaghe sull\'atteggiamento. Per dire «senza un adulto» puoi variare: in autonomia, senza supervisione, senza supporto, senza accompagnamento.', 'per Canoa: «Avete già pagaiato su una canoa o un kayak, almeno una volta?», «Sapete andare dritti in canoa in due, senza ribaltarvi?», «Se la canoa si rovescia, sapete come mettervi in salvo?». Da evitare: «Sapete lavorare in gruppo?» e le domande doppie come «Sapete accendere un fuoco e spegnerlo del tutto?»')}
+    {@render help(
+      "Servono ai Capi Reparto per capire con che livello arriva la pattuglia e per formare gruppi che si abbinano bene. Scrivi tre domande concrete su cose che si possono verificare, tutte specifiche del tuo corso, a cui si risponde sì o no. Una sola cosa per domanda (niente «e... e...»), con parole da ragazzo di 12-16 anni. Mettile in scala, dalla più facile alla più difficile: la pattuglia si ferma al primo «no» e i «sì» successivi non contano. «Sì» vale solo se è vero per la maggior parte della pattuglia. Niente domande vaghe sull'atteggiamento. Per dire «senza un adulto» puoi variare: in autonomia, senza supervisione, senza supporto, senza accompagnamento.",
+      'per Canoa: «Avete già pagaiato su una canoa o un kayak, almeno una volta?», «Sapete andare dritti in canoa in due, senza ribaltarvi?», «Se la canoa si rovescia, sapete come mettervi in salvo?». Da evitare: «Sapete lavorare in gruppo?» e le domande doppie come «Sapete accendere un fuoco e spegnerlo del tutto?»',
+    )}
     <p class="note">
       {#if r.editable}Scrivi tre domande sì/no in ordine di difficoltà crescente, da 8 a 220 caratteri.
       {/if}La pattuglia si ferma al primo no. Con 0 o 1 sì è la prima volta, con 2 se la cava, con 3 è
