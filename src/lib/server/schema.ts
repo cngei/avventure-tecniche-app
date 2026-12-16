@@ -303,6 +303,9 @@ export const riunioni = table('riunioni', {
   entro: date(),
   durata_min: integer().default(120),
   verso: text(),
+  prima: text(),
+  dopo: text(),
+  chiedi: text(),
 });
 export const attivita = table('riunione_attivita', {
   id: serial().primaryKey(),
