@@ -4,12 +4,24 @@
   import type { Dashboard } from '../server/dashboard';
   import { editor } from '../forms';
   import Spunti from './Spunti.svelte';
+  import { esempiCorso, esempiGenerici } from '../esempi';
   let {
     a,
     r,
     reflection = $bindable(),
   }: { a: Dashboard; r: NonNullable<Dashboard['course']>; reflection: number | undefined } = $props();
   let q = $state(untrack(() => defaults(r.plan?.requisiti)));
+  // Esempi del corso (testi grigi e di aiuto): propri del corso se ci sono, altrimenti generici.
+  const own = $derived(!!esempiCorso[r.c.codice]);
+  const ex = $derived(esempiCorso[r.c.codice] ?? esempiGenerici);
+  const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  function paragraphOf(text: string) {
+    if (!own) return text;
+    if (text.startsWith('Esempio, Pionierismo'))
+      return `Esempio, ${r.c.nome}: la pattuglia decide ${ex.scelta.cosa}. ${ex.scelta.a}. ${ex.scelta.b}.`;
+    if (text.startsWith('Corso di Cucina, SDG 12')) return `Esempio, corso di ${r.c.nome}: ${ex.sdg}.`;
+    return text;
+  }
   const backup = $derived(
     r.plan?.piano_b
       .filter((p) => p.a)
@@ -23,7 +35,7 @@
 {#snippet help(key: keyof typeof INFO)}
   <details class="guidance">
     <summary>ⓘ {INFO[key][0]}</summary>
-    {#each INFO[key][1] as paragraph}<p>{paragraph}</p>{/each}
+    {#each INFO[key][1] as paragraph}<p>{paragraphOf(paragraph)}</p>{/each}
   </details>
 {/snippet}
 <form method="post" use:editor={r.editable} class="form">
@@ -58,7 +70,7 @@
       <label>
         Cosa resta in mano alla pattuglia, in una o due frasi<textarea
           bind:value={q.output_concreto}
-          placeholder="Per esempio: una scaletta di fuoco di bivacco scritta dalla pattuglia, con canti e tempi, pronta da riusare in Reparto"
+          placeholder={'Per esempio: ' + lc(ex.output)}
         ></textarea>
       </label>
       {@render help('livello')}
@@ -73,12 +85,12 @@
       {@render help('scelta')}
       <p class="note">
         Qualunque livello tu abbia scelto, in un momento la pattuglia decide davvero. Esempio,
-        Pionierismo: decidono se il ponte sarà alto o basso.
+        {own ? r.c.nome : 'Pionierismo'}: decidono {ex.scelta.cosa}.
       </p>
       <label>
         Su cosa decidono?<textarea
           bind:value={q.scelta.cosa}
-          placeholder="Per esempio: se il ponte sarà alto o basso"></textarea>
+          placeholder={'Per esempio: ' + ex.scelta.cosa}></textarea>
       </label>
       <p class="note">
         Cosa cambia nella giornata, a seconda di cosa scelgono? Servono almeno due scelte diverse.
@@ -87,9 +99,7 @@
           <label>
             Scelta {'ABCDE'[i]}<textarea
               bind:value={q.scelta.esiti[i]}
-              placeholder={i === 0
-                ? 'Se sceglie il ponte alto: servono due legature in più e una prova di carico'
-                : 'Se sceglie il ponte basso: si passa subito alla prova di portata'}></textarea>
+              placeholder={i === 0 ? ex.scelta.a : ex.scelta.b}></textarea>
           </label>
           {#if i >= 2}<button
               class="btn sm alt"
@@ -115,7 +125,7 @@
       <label>
         Un esempio: chi fa cosa?<textarea
           bind:value={q.modi_dove}
-          placeholder="Per esempio: chi preferisce non parlare disegna la mappa del percorso mentre gli altri la raccontano"
+          placeholder={'Per esempio: ' + ex.modi}
         ></textarea>
       </label>
       {@render help('sdg')}
@@ -135,7 +145,7 @@
       <label>
         Come, nel concreto, il corso lo tocca? Solo se ne hai scelto uno<textarea
           bind:value={q.sdg_come}
-          placeholder="Per esempio: la pattuglia cucina con quello che c’è e non spreca niente"
+          placeholder={'Per esempio: ' + ex.sdg}
         ></textarea>
       </label>
     </section>
@@ -161,13 +171,13 @@
       <label>
         Titolo dell’attività<input
           bind:value={q.att.titolo}
-          placeholder="Per esempio: La serata dei fuochi del Reparto"
+          placeholder={'Per esempio: ' + ex.att.titolo}
         />
       </label>
       <label>
         Gli obiettivi · cosa vuole che il Reparto provi o impari<textarea
           bind:value={q.att.obiettivi}
-          placeholder="Due o tre obiettivi concreti. Per esempio: accendere il fuoco con un solo fiammifero; capire perché la legna si dispone così"
+          placeholder={ex.att.obiettivi}
         ></textarea>
       </label>
       <label>
@@ -211,7 +221,7 @@
       <label>
         I materiali · cosa serve, quanto, dove si trova<textarea
           bind:value={q.att.materiali}
-          placeholder="Per esempio: legna secca, 3 fiammiferi a testa, un telo. Si trova in Reparto"
+          placeholder={'Per esempio: ' + ex.att.materiali}
         ></textarea>
       </label>
       <label>
