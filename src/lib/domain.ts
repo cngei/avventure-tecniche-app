@@ -160,7 +160,12 @@ export function timetable(rows: Moment[], ambito: string, reflection = 0, begin 
       day.end - 10,
       'Momento di rielaborazione' + (reflection ? '' : ' · durata da scrivere'),
     ),
-    fixed(day.end - 10, day.end, 'Quadrato di chiusura'),
+    fixed(
+      day.end - 10,
+      day.end,
+      'Quadrato di chiusura' +
+        (ambito === 'Avamposto' ? ' · fine vincolante, non si sfora: serve per spostarsi verso l’Agorà' : ''),
+    ),
   ].sort((a, b) => a.start - b.start);
 }
 export const stages = [
