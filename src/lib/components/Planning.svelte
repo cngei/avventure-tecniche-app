@@ -44,6 +44,12 @@
     {#if c.ambito === 'Crocevia'}
       · Partenza alle 09:00, rientro dopo le 17:30{/if}
   </p>
+  {#if c.ambito === 'Avamposto'}
+    <p class="note">
+      <strong>Il termine delle 16:30 è vincolante e non si può sforare:</strong> dopo i ragazzi devono
+      spostarsi per le attività successive (Agorà). Il time table deve chiudersi entro quell'ora.
+    </p>
+  {/if}
   <label>
     Inizio giornata · anteprima su questo dispositivo<input
       type="time"
