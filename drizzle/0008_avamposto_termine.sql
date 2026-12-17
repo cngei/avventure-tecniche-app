@@ -1,0 +1,2 @@
+-- Avamposto: il termine delle 16:30 e' vincolante (spostamento dei ragazzi verso l'Agora).
+UPDATE documenti SET md = replace(md, 'agli Erranti (a Crocevia è fissa solo la pausa delle 12:00). I momenti si disegnano', 'agli Erranti (a Crocevia è fissa solo la pausa delle 12:00). All''Avamposto il termine delle 16:30 è vincolante e non si può sforare: i ragazzi devono spostarsi per le attività successive (Agorà). I momenti si disegnano') WHERE md LIKE '%agli Erranti (a Crocevia è fissa solo la pausa delle 12:00). I momenti si disegnano%';
