@@ -57,6 +57,13 @@
       "when": 1797426000000,
       "tag": "0007_nove_preferenze",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797430000000,
+      "tag": "0008_avamposto_termine",
+      "breakpoints": true
     }
   ]
 }
