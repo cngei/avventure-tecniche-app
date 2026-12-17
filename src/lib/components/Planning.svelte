@@ -42,8 +42,7 @@
     />
     {clock(dayBounds(c.ambito).start)}–{clock(dayBounds(c.ambito).end)} · Pausa pranzo dalle 12:00 alle 13:30
     {#if c.ambito === 'Crocevia'}
-      · Partenza alle 09:00, rientro dopo le 17:30{:else if c.ambito === 'Avamposto'}
-      · Spostamento al sottocampo dopo le 16:00{/if}
+      · Partenza alle 09:00, rientro dopo le 17:30{/if}
   </p>
   <label>
     Inizio giornata · anteprima su questo dispositivo<input

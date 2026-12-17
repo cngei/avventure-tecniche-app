@@ -107,11 +107,7 @@ export const clock = (n: number) =>
   String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
 
 export const dayBounds = (ambito: string) =>
-  ambito === 'Crocevia'
-    ? { start: 600, end: 1050 }
-    : ambito === 'Avamposto'
-      ? { start: 570, end: 960 }
-      : { start: 540, end: 990 };
+  ambito === 'Crocevia' ? { start: 600, end: 1050 } : { start: 540, end: 990 };
 export function timeline(
   rows: Pick<Moment, 'blocco' | 'ora_fissa' | 'durata_min'>[],
   ambito: string,
@@ -156,9 +152,7 @@ export function timetable(rows: Moment[], ambito: string, reflection = 0, begin 
     })),
     ...(ambito === 'Crocevia'
       ? [fixed(540, 600, 'Viaggio di andata'), fixed(1050, 1110, 'Viaggio di rientro')]
-      : ambito === 'Avamposto'
-        ? [fixed(540, 570, 'Spostamento verso l’area'), fixed(960, 990, 'Spostamento al sottocampo')]
-        : []),
+      : []),
     fixed(start, start + 10, 'Quadrato di apertura'),
     fixed(720, 810, 'Pausa pranzo'),
     fixed(
