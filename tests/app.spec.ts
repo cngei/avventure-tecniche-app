@@ -83,9 +83,9 @@ test('supervisors, restricted questions and administration', async ({ page }) =>
   await login(page, 'ambito');
   expect((await page.request.get('/?v=capi&c=AV1')).status()).toBe(403);
   await page.goto('/?v=domande', { waitUntil: 'networkidle' });
-  await page.getByText('Gira ai Responsabili AT').click();
+  await page.getByText('Gira ai Responsabili di Area').click();
   await expect(
-    page.locator('section').filter({ hasText: 'Salite ai Responsabili AT' }).locator('article'),
+    page.locator('section').filter({ hasText: 'Salite ai Responsabili di Area' }).locator('article'),
   ).toHaveCount(1);
   await expect(page.getByText('Rispondi', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Esci', exact: true }).click();
@@ -169,7 +169,7 @@ test('administrator approves and revokes an applicant', async ({ page }) => {
   await row.locator('[name=role]').selectOption('ambito');
   await row.locator('[name=area]').selectOption('Erranti');
   await row.getByText('Assegna ruolo').click();
-  await expect(row).toContainText('ambito Erranti');
+  await expect(row).toContainText('Responsabile di Contesto · Erranti');
   page.once('dialog', (d) => d.accept());
   await row.getByText('Libera ruolo').click();
   await expect(row).toContainText('Revocato');
@@ -407,7 +407,7 @@ test('Keycloak promotion and removal invalidate other sessions and preserve the 
     await login(other, 'maestro');
     await expect(other.locator('.lv')).toContainText('ADMIN');
     await other.goto('/?v=persone');
-    await expect(other.getByText('Responsabile AT · Keycloak').first()).toBeVisible();
+    await expect(other.getByText('Responsabile di Area · Keycloak').first()).toBeVisible();
     await page.reload();
     await expect(page.getByText('Accedi con CNGEI')).toBeVisible();
 
