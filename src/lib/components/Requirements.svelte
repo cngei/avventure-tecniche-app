@@ -49,17 +49,43 @@
     <section class="panel form">
       <h2 class="h2">Scelta e partecipazione</h2>
       <label>
-        Rielaborazione finale (minuti)<input
+        Rielaborazione (minuti)<input
           type="number"
-          min="0"
-          max={r.c.ambito === 'Crocevia' ? 230 : r.c.ambito === 'Avamposto' ? 140 : 170}
+          min="15"
+          max={r.c.ambito === 'Crocevia' ? 225 : r.c.ambito === 'Avamposto' ? 135 : 165}
           name="rielaborazione_min"
           bind:value={reflection}
         />
       </label>
       <p class="note">
-        Parlano i ragazzi: cosa ho imparato, cosa porto via. L’adulto ascolta e tiene il tempo. Il
-        momento è già nel programma: scrivi solo quanto dura.
+        Almeno 15 minuti, dopo l’ultima attività e prima della Raccolta feedback. Si rielabora ciò
+        che si è saputo e saputo fare: cosa ho capito, cosa so fare adesso che prima non sapevo. Il
+        momento è già nel programma: scrivi quanto dura e come lo svolgi.
+      </p>
+      <label>
+        Come la svolgerai<textarea
+          bind:value={q.rielab_come}
+          placeholder="Per esempio: ognuno dice una cosa che non sapeva fare e un compagno prova a rifarla"
+        ></textarea>
+      </label>
+      <p class="note">
+        Domande che aiutano: cosa sapevamo prima e cosa sappiamo adesso? Cosa sappiamo fare che prima
+        non sapevamo? Cosa faremmo diversamente e perché? Cosa insegneresti a un altro Reparto? Non
+        serve che tutti parlino: cartelloni, voto con i piedi e post-it anonimi funzionano anche per
+        chi parla poco.
+      </p>
+      {#if ['ER8', 'CR7', 'AV2'].includes(r.c.codice)}
+        <p class="note">
+          In questo corso puoi dedicare più tempo (30 minuti o più) e toccare anche il saper essere:
+          come mi sono sentito, cosa è cambiato in me, cosa porto nel mio modo di stare nel Reparto.
+        </p>
+      {/if}
+      <p class="note">
+        <b>Raccolta feedback</b>: 5 minuti fissi, già nel programma, subito dopo la rielaborazione e
+        prima del quadrato di chiusura. I ragazzi rispondono a tre domande su fogli A4 con gli
+        sticker, non in app e non con strumenti digitali. I fogli li prepara il Responsabile di
+        Contesto; tu li raccogli e glieli consegni, possibilmente in formato digitale, con le parole
+        dei ragazzi, aggregate per pattuglia e mai per nome.
       </p>
       {@render help('output')}
       <p class="note">
