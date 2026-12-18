@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import Requirements from './Requirements.svelte';
   import { enhance } from '$app/forms';
   import { editor } from '../forms';
@@ -12,8 +11,7 @@
     begin = $bindable(),
   }: { a: Dashboard; r: NonNullable<Dashboard['course']>; begin: string } = $props();
   let c = $derived(r.c);
-  let reflection = $state<number | undefined>(untrack(() => r.plan?.rielaborazione_min ?? undefined));
-  let times = $derived(timeline(r.agenda, c.ambito, reflection, begin));
+  let times = $derived(timeline(r.agenda, c.ambito, begin));
   let totals = $derived.by(() => {
     const groups = new Map<string, { name: string; per: number; total: number; euro: number | null }>();
     for (const m of r.items) {
@@ -71,7 +69,7 @@
       : 'Quando aggiungi i momenti, qui compare il time table della giornata.'}
   </p>
   <div class="list">
-    {#each timetable(r.agenda, c.ambito, reflection, begin) as t}
+    {#each timetable(r.agenda, c.ambito, begin) as t}
       <div class="item">
         <b>{clock(t.start)}–{clock(t.end)}</b><span>
           {t.title}{t.leader ? ' · ' + t.leader : ''}
@@ -187,4 +185,4 @@
     </tbody>
   </table>
 </section>
-<Requirements {a} {r} bind:reflection />
+<Requirements {a} {r} />
