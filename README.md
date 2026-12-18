@@ -39,9 +39,9 @@ node --env-file=.env.local node_modules/vite/bin/vite.js dev --port 3000 --stric
 
 ## First administrator
 
-1. In the CNGEI realm, create the **realm role** `ADMIN_AT27` and assign it to each Responsabile AT. Do this before rolling out migration `0003_keycloak_admin`. It clears previous local admin grants and their sessions.
+1. In the CNGEI realm, create the **realm role** `ADMIN_AT27` and assign it to each Responsabile di Area. Do this before rolling out migration `0003_keycloak_admin`. It clears previous local admin grants and their sessions.
 2. For the confidential `avventure-tecniche` client, keep the built-in `roles` scope as a default scope. If role scope mappings are restricted, include `ADMIN_AT27`. The realm roles mapper must include `realm_access.roles` in **token introspection**. See [Keycloak role mappings](https://www.keycloak.org/docs/latest/server_admin/#_role_mappings_in_the_token).
-3. Sign in with a verified email. Under **La plancia → Le persone**, administrators appear as **Responsabile AT · Keycloak**. Use Keycloak to add or remove administrators. Maestro, Responsabile di Contesto and Settore assignments remain in the app.
+3. Sign in with a verified email. Under **La plancia → Le persone**, administrators appear as **Responsabile di Area · Keycloak**. Use Keycloak to add or remove administrators. Maestro, Responsabile di Contesto and Settore assignments remain in the app.
 
 At each login the server introspects the access token and checks that the active token matches the verified subject, issuer and client. A missing role grants no admin permissions. If introspection is unavailable, login fails. No Keycloak Admin API credentials are required.
 
