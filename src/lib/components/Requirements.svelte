@@ -74,12 +74,21 @@
         serve che tutti parlino: cartelloni, voto con i piedi e post-it anonimi funzionano anche per
         chi parla poco.
       </p>
-      {#if ['ER8', 'CR7', 'AV2'].includes(r.c.codice)}
-        <p class="note">
-          In questo corso puoi dedicare più tempo (30 minuti o più) e toccare anche il saper essere:
-          come mi sono sentito, cosa è cambiato in me, cosa porto nel mio modo di stare nel Reparto.
+      <details class="note" open={['ER6', 'ER8', 'AV2', 'AV8', 'CR7'].includes(r.c.codice)}>
+        <summary><b>i</b> Rielaborazione cognitiva e rielaborazione emotiva</summary>
+        <p>
+          La rielaborazione cognitiva riguarda il sapere e il saper fare: cosa ho capito, cosa so
+          fare adesso. Quella emotiva riguarda il saper essere: come mi sono sentito, cosa è
+          cambiato in me, cosa porto nel mio modo di stare nel Reparto. Chiede più tempo e non ha
+          senso in tutti i corsi.
         </p>
-      {/if}
+        {#if ['ER6', 'ER8', 'AV2', 'AV8', 'CR7'].includes(r.c.codice)}
+          <p>
+            <b>Per questo corso ti suggeriamo di provarla:</b> dedica alla rielaborazione 30 minuti
+            o più e tocca anche il saper essere.
+          </p>
+        {/if}
+      </details>
       <p class="note">
         <b>Raccolta feedback</b>: 5 minuti fissi, già nel programma, subito dopo la rielaborazione e
         prima del quadrato di chiusura. I ragazzi rispondono a tre domande su fogli A4 con gli
