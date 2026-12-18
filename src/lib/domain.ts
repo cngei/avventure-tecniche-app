@@ -284,11 +284,12 @@ export function roleLabel(
   titolo?: string | null,
 ) {
   if (ruolo === 'admin') return titolo || 'Responsabile di Area';
-  if (ruolo === 'ambito') return ['Responsabile di Contesto', contesto].filter(Boolean).join(' · ');
+  if (ruolo === 'ambito')
+    return [titolo || 'Responsabile di Contesto', contesto].filter(Boolean).join(' · ');
   if (ruolo === 'maestro')
-    return ['Maestro delle Tecniche', [corso, nomeCorso].filter(Boolean).join(' ')]
+    return [titolo || 'Maestro delle Tecniche', [corso, nomeCorso].filter(Boolean).join(' ')]
       .filter((x) => x)
       .join(' · ');
-  if (ruolo === 'settore') return 'Settore';
+  if (ruolo === 'settore') return titolo || 'Responsabile di Settore';
   return '';
 }

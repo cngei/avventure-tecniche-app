@@ -22,13 +22,19 @@
             {p.ruolo === 'admin'
               ? roleLabel('admin', null, null, null, p.titolo) + ' · Keycloak'
               : p.ruolo
-                ? roleLabel(p.ruolo, p.ambito, p.corso, a.arc.find((c) => c.codice === p.corso)?.nome)
+                ? roleLabel(
+                    p.ruolo,
+                    p.ambito,
+                    p.corso,
+                    a.arc.find((c) => c.codice === p.corso)?.nome,
+                    p.titolo,
+                  )
                 : p.revocato
                   ? 'Revocato'
                   : 'In attesa'}
           </span>
         </div>
-        {#if a.p.ruolo === 'admin' && p.ruolo === 'admin'}
+        {#if a.p.ruolo === 'admin' && (p.ruolo || p.approvato)}
           <form method="post" class="row" use:enhance>
             <input type="hidden" name="id" value={p.user_id} /><input
               type="hidden"
@@ -40,7 +46,7 @@
                 name="titolo"
                 maxlength="60"
                 value={p.titolo ?? ''}
-                placeholder="Responsabile di Area"
+                placeholder={p.ruolo ? roleLabel(p.ruolo) : 'Titolo'}
               />
             </label>
             <button class="btn sm">Salva titolo</button>
