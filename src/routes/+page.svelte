@@ -99,7 +99,7 @@
       <div class="kicker">Campo Nazionale 2027 · CNGEI</div>
       {#if pending}
         <h1 class="display">Benvenuto <span class="emphasis">a bordo</span></h1>
-        {#if pending.p.revocato}<p>Contatta i Responsabili AT per una nuova assegnazione.</p>
+        {#if pending.p.revocato}<p>Contatta i Responsabili di Area per una nuova assegnazione.</p>
         {:else}
           {#if pending.p.telefono}<p class="note">
               Richiesta inviata. Attendi l’assegnazione del ruolo oppure scegli un corso libero.
@@ -108,7 +108,7 @@
             <Contacts p={pending.p} />
             <label>
               Il tuo corso<select name="assignment">
-                <option value="">Chiedo un ruolo ai Responsabili AT</option>
+                <option value="">Chiedo un ruolo ai Responsabili di Area</option>
                 {#each pending.courses as c}<option value={c.codice} disabled={c.taken}>
                     {c.codice} · {c.nome}
                     {c.taken ? '· assegnato' : ''}
@@ -122,13 +122,13 @@
         <h1 class="display">
           Avventure<br /><span class="emphasis">Tecniche</span>
         </h1>
-        <p class="note">Il tavolo dei Maestri e dei Responsabili AT</p>
+        <p class="note">Il tavolo dei Maestri e dei Responsabili di Area</p>
         <a class="btn" data-sveltekit-reload href="/auth/login">Accedi con CNGEI →</a>
         <details>
           <summary>È il tuo primo accesso?</summary>
           <p>
             Accedi con il tuo account CNGEI. Al ritorno completa i contatti e scegli un corso libero,
-            oppure chiedi un ruolo ai Responsabili AT. Per recuperare la password usa la pagina di
+            oppure chiedi un ruolo ai Responsabili di Area. Per recuperare la password usa la pagina di
             accesso CNGEI.
           </p>
         </details>
