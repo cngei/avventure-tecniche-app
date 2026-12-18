@@ -88,7 +88,7 @@ export async function identify(
       .for('update');
     if (old) {
       if (old.issuer !== null || old.subject !== null)
-        error(403, 'Profilo già collegato. Contatta i Responsabili AT.');
+        error(403, 'Profilo già collegato. Contatta i Responsabili di Area.');
       const [linked] = await tx
         .update(profili)
         .set({ issuer, subject })
