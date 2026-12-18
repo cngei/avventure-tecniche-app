@@ -42,7 +42,6 @@ const step = z.object({ titolo: text, cosa: text, dur: z.number().int().min(1).m
 const block = z.enum(['mattino', 'pomeriggio']);
 const requirements = z.object({
   output_concreto: text,
-  rielab_come: text,
   livello: z.enum(['', ...LIVELLI.map((l) => l[0])]),
   scelta: z.object({ cosa: text, esiti: z.array(text).max(20) }),
   modi: z.array(z.enum(MODI.map((m) => m[0]))).max(5),
@@ -304,14 +303,6 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
         .object({
           piano_b: text.transform((a) => [{ s: '', a }]),
           requisiti: json(requirements),
-          rielaborazione_min: z.union([
-            z.literal('').transform(() => null),
-            z.coerce
-              .number()
-              .int()
-              .min(0)
-              .max(c.ambito === 'Crocevia' ? 225 : c.ambito === 'Avamposto' ? 135 : 165),
-          ]),
           sicurezza_rischi: text,
           benessere_note: text,
         })
