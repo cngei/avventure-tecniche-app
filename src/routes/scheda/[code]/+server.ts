@@ -18,8 +18,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
     limit,
   } = await readCourse(approved(locals.profile), params.code, 'word');
   const r = defaults(plan?.requisiti),
-    title = d.titolo || c.nome,
-    reflection = plan?.rielaborazione_min ?? 0;
+    title = d.titolo || c.nome;
   const blocks: Block[] = [
     {
       t: 'cover',
@@ -42,7 +41,6 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
   field('Cosa si fa', d.cosa);
   field('Cosa si porta a casa', d.output);
   field('Output concreto', r.output_concreto);
-  field('Come si svolge la rielaborazione', r.rielab_come);
   field('Specialità principale', c.specialita[0]);
   field('Specialità collegate', d.specialita_collegate?.join(' · '));
   field('Prova di PO', [d.prova_n, d.prova, d.prova_note].filter(Boolean).join(' · '));
@@ -58,13 +56,13 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
       .join('\n'),
   );
   heading('giornata', 'La giornata');
-  const times = timeline(agenda, c.ambito, reflection, begin);
+  const times = timeline(agenda, c.ambito, begin);
   const range = (t: { start: number; end: number }) => clock(t.start) + '–' + clock(t.end);
   table(
     [1700, 4900, 1700, 1338],
     [
       ['Orario', 'Momento', 'Chi', 'Durata'],
-      ...timetable(agenda, c.ambito, reflection, begin).map((t) => [
+      ...timetable(agenda, c.ambito, begin).map((t) => [
         range(t),
         [t.title, t.warning].filter(Boolean).join(' · '),
         t.leader,
