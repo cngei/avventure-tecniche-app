@@ -317,7 +317,7 @@ export const esempiCorso: Record<string, Esempio> = {
       a: 'Se sceglie la mappa: si misura con la guida e si disegnano le sale e i passaggi',
       b: 'Se sceglie il racconto: si scrive cosa si è visto e sentito, e ognuno scrive un pezzo',
     },
-    modi: 'chi non ama il buio disegna la mappa dall’esterno con i dati dei compagni, chi è più sicuro guida il gruppo con l’esperto',
+    modi: 'ognuno ha un ruolo: chi tiene i tempi, chi rileva le misure, chi guida il gruppo con l’esperto, chi custodisce l’attrezzatura',
     sdg: 'SDG 15 (vita sulla terra): in grotta non si tocca e non si porta via niente',
     att: {
       titolo: 'La serata della grotta del Reparto',
@@ -356,18 +356,18 @@ export const esempiCorso: Record<string, Esempio> = {
     },
   },
   CR8: {
-    output: 'Un’attrezzatura di bordo costruita o riparata dalla pattuglia, come un remo o un parabordo',
+    output: 'Una zattera costruita dalla pattuglia, provata in acqua e pronta da far navigare con il Reparto',
     scelta: {
-      cosa: 'se riparare un pezzo esistente o costruirne uno nuovo',
-      a: 'Se sceglie di riparare: si guarda cosa si è rotto e si usa un attrezzo alla volta',
-      b: 'Se sceglie di costruire: serve un disegno con le misure e si taglia il legno solo dopo averlo controllato',
+      cosa: 'come costruire la zattera (con bidoni o con tronchi legati)',
+      a: 'Se sceglie i bidoni: si fa il progetto con le misure e si calcola quanto peso reggono',
+      b: 'Se sceglie i tronchi: si lega con i nodi giusti e si prova il galleggiamento prima di salirci',
     },
-    modi: 'chi misura bene controlla le misure, chi è più forte regge il pezzo, chi parla meno disegna',
-    sdg: 'SDG 12 (consumo e produzione responsabili): si ripara invece di buttare e si dà una seconda vita a un pezzo',
+    modi: 'chi misura bene controlla il progetto, chi è più forte regge i pezzi, chi parla meno disegna, qualcuno tiene il registro delle prove',
+    sdg: 'SDG 12 (consumo e produzione responsabili): si usano materiali di recupero e si dà una seconda vita a ciò che altrimenti si butta',
     att: {
-      titolo: 'Il cantiere del Reparto',
-      obiettivi: 'Due o tre obiettivi concreti. Per esempio: misurare e tagliare con precisione; riparare invece di buttare',
-      materiali: 'legno, una sega, viti, carta vetrata. Si trova in Reparto',
+      titolo: 'La zattera del Reparto',
+      obiettivi: 'Due o tre obiettivi concreti. Per esempio: progettare con le misure prima di costruire; provare il galleggiamento in sicurezza',
+      materiali: 'bidoni o tronchi, corde, pioli. Si trova in Reparto',
     },
   },
 };

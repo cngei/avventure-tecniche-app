@@ -106,6 +106,7 @@ const minutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)
 export const clock = (n: number) =>
   String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
 
+export const FEEDBACK_MIN = 5;
 export const dayBounds = (ambito: string) =>
   ambito === 'Crocevia' ? { start: 600, end: 1050 } : { start: 540, end: 990 };
 export function timeline(
@@ -127,8 +128,8 @@ export function timeline(
           ? end > 720
             ? 'Pausa pranzo'
             : ''
-          : end > day.end - 10 - reflection
-            ? 'Rielaborazione o chiusura'
+          : end > day.end - 10 - FEEDBACK_MIN - reflection
+            ? 'Rielaborazione, feedback o chiusura'
             : '';
     cursor[block] = end;
     return { start, end, warning };
@@ -156,10 +157,11 @@ export function timetable(rows: Moment[], ambito: string, reflection = 0, begin 
     fixed(start, start + 10, 'Quadrato di apertura'),
     fixed(720, 810, 'Pausa pranzo'),
     fixed(
-      day.end - 10 - reflection,
-      day.end - 10,
-      'Momento di rielaborazione' + (reflection ? '' : ' · durata da scrivere'),
+      day.end - 10 - FEEDBACK_MIN - reflection,
+      day.end - 10 - FEEDBACK_MIN,
+      'Rielaborazione' + (reflection ? '' : ' · durata da scrivere'),
     ),
+    fixed(day.end - 10 - FEEDBACK_MIN, day.end - 10, 'Raccolta feedback · 5 minuti fissi'),
     fixed(
       day.end - 10,
       day.end,

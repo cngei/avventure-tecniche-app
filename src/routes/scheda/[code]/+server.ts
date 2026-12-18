@@ -42,6 +42,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
   field('Cosa si fa', d.cosa);
   field('Cosa si porta a casa', d.output);
   field('Output concreto', r.output_concreto);
+  field('Come si svolge la rielaborazione', r.rielab_come);
   field('Specialità principale', c.specialita[0]);
   field('Specialità collegate', d.specialita_collegate?.join(' · '));
   field('Prova di PO', [d.prova_n, d.prova, d.prova_note].filter(Boolean).join(' · '));
