@@ -1136,3 +1136,38 @@ form[aria-busy='true'] button {
 fieldset:disabled button[aria-pressed='true'] {
   display: inline-flex;
 }
+
+details.block {
+  border: 1px solid var(--line, #d8d2c4);
+  border-radius: 10px;
+  padding: 0 14px;
+  margin: 8px 0;
+  background: #fff;
+}
+details.block > summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 700;
+  color: var(--green);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+details.block > summary::-webkit-details-marker {
+  display: none;
+}
+details.block > summary::before {
+  content: '▸';
+  transition: transform 0.15s;
+}
+details.block[open] > summary::before {
+  transform: rotate(90deg);
+}
+details.block[open] > summary {
+  border-bottom: 1px solid var(--line, #d8d2c4);
+  margin-bottom: 10px;
+}
+details.block[open] {
+  padding-bottom: 12px;
+}
