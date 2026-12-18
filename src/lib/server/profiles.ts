@@ -47,7 +47,7 @@ export async function setTitle(tx: Tx, p: Profile, f: FormData) {
   await tx
     .update(profili)
     .set({ titolo: titolo || null })
-    .where(and(eq(profili.user_id, id), eq(profili.keycloak_admin, true)));
+    .where(eq(profili.user_id, id));
 }
 export async function manage(tx: Tx, p: Profile, f: FormData) {
   const id = z.uuid().parse(f.get('id'));
