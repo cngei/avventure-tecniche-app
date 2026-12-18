@@ -251,7 +251,6 @@
             placeholder="Cosa porta al Reparto, quando conviene riproporla, cosa cambia dopo"></textarea>
         </label>
       </details>
-      {#if r.editable}<button class="btn">Salva piano</button>{/if}
     </section>
   </fieldset>
 </form>
