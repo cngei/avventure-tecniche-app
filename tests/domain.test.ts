@@ -80,22 +80,20 @@ test('OdP needs both approval and the April opening date', () => {
   done[1].stato = 'consegnata';
   expect(missing('odp', done, [], [], undefined, '2027-04-09')).toHaveLength(1);
 });
-test('the camp timetable reserves travel, opening, lunch, reflection, feedback and closing', () => {
+test('the camp timetable reserves travel, opening, lunch, feedback and closing', () => {
   const [morning, afternoon] = timeline(
     [
       { blocco: 'mattino', ora_fissa: null, durata_min: 170 },
-      { blocco: 'pomeriggio', ora_fissa: null, durata_min: 151 },
+      { blocco: 'pomeriggio', ora_fissa: null, durata_min: 170 },
     ],
     'Avamposto',
-    20,
   );
   expect(morning).toEqual({ start: 550, end: 720, warning: '' });
-  expect(afternoon.warning).toContain('Rielaborazione');
-  expect(timetable([], 'Crocevia', 30).map((x) => [x.start, x.end])).toEqual([
+  expect(afternoon.warning).toContain('feedback');
+  expect(timetable([], 'Crocevia').map((x) => [x.start, x.end])).toEqual([
     [540, 600],
     [600, 610],
     [720, 810],
-    [1005, 1035],
     [1035, 1040],
     [1040, 1050],
     [1050, 1110],

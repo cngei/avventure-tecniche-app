@@ -289,7 +289,7 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.getByLabel('Lo portano i ragazzi').last().check();
   await page.getByText('+ Aggiungi materiale').click();
   await expect(page.locator('table')).toContainText('Zaino · da casa');
-  await page.getByLabel('Rielaborazione (minuti)').fill('25');
+  await page.evaluate(() => document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)));
   await page.getByLabel('Cosa resta in mano').fill('Un ricordo della giornata in pattuglia');
   await page.getByLabel('Collaborazione ·').check();
   await page.getByLabel('Quando decide la pattuglia?').fill('A metà mattina');
@@ -304,7 +304,7 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.getByText('Consegno la Scheda di Corso').click();
   await expect(page.getByText('Consegno la scheda completa')).toBeDisabled();
   await page.reload();
-  await expect(page.getByLabel('Rielaborazione (minuti)')).toHaveValue('25');
+  await page.evaluate(() => document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)));
   await expect(page.getByLabel('Esito 2')).toHaveValue('Costruire');
   expect((await postCourse(page, { action: 'deliver', tipo: 'completa' })).status()).toBe(400);
 });
