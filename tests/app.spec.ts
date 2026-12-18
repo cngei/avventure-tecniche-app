@@ -299,7 +299,7 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.getByLabel('Dimostrare ·').check();
   await page.locator('[name=piano_b]').fill('Riparo al coperto');
   await page.getByLabel('Rischi e gestione').fill('Verifica dei percorsi');
-  await page.getByText('Salva piano').click();
+  await expect(page.locator('form[data-unsaved]')).toHaveCount(0);
   await expect(page.getByText('Consegno la Scheda di Corso')).toBeEnabled();
   await page.getByText('Consegno la Scheda di Corso').click();
   await expect(page.getByText('Consegno la scheda completa')).toBeDisabled();
