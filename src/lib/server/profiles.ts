@@ -39,6 +39,16 @@ async function role(tx: Tx, value: unknown, area: unknown, course: unknown) {
     ambito,
   };
 }
+// Il titolo è il nome del ruolo che gli altri leggono in rubrica; lo decide un admin.
+export async function setTitle(tx: Tx, p: Profile, f: FormData) {
+  if (!p.approvato || p.ruolo !== 'admin') error(403);
+  const id = z.uuid().parse(f.get('id'));
+  const titolo = z.string().trim().max(60).parse(f.get('titolo') ?? '');
+  await tx
+    .update(profili)
+    .set({ titolo: titolo || null })
+    .where(and(eq(profili.user_id, id), eq(profili.keycloak_admin, true)));
+}
 export async function manage(tx: Tx, p: Profile, f: FormData) {
   const id = z.uuid().parse(f.get('id'));
   if (!p.approvato || p.ruolo !== 'admin' || p.user_id === id) error(403);

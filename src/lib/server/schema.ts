@@ -69,6 +69,7 @@ export const profili = table(
     ruolo: text({ enum: ['settore', 'ambito', 'maestro'] }),
     keycloak_admin: flag(),
     ambito: text(),
+    titolo: text(),
     corso: text().references(() => corsi.codice),
     approvato: flag(),
     creato_il: now(),

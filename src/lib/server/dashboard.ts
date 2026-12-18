@@ -42,6 +42,7 @@ export const publicProfile = (p: Profile) => ({
   telefono: p.telefono,
   ruolo: p.ruolo,
   ambito: p.ambito,
+  titolo: p.titolo,
   corso: p.corso,
   approvato: p.approvato,
   revocato: p.revocato,

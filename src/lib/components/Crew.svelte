@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import type { Dashboard } from '../server/dashboard';
-  import { norm } from '../domain';
+  import { norm, properCase, roleLabel } from '../domain';
   import Contacts from './Contacts.svelte';
   let { a }: { a: Dashboard } = $props();
   let q = $state('');
@@ -92,11 +92,11 @@
         <div class="eqh">
           {#if full && r.photo}<span class="eqb"><img src={'/foto/' + r.user_id} alt="" /></span>{/if}
           <div>
-            <h2>{r.nome} {r.cognome}</h2>
+            <h2>{properCase(r.nome)} {properCase(r.cognome)}</h2>
             <span class="note">
-              {r.sezione} · {r.ruolo}
-              {r.corso ?? r.ambito ?? ''}
-              {course?.nome ?? ''}
+              {[properCase(r.sezione), roleLabel(r.ruolo, r.ambito, r.corso, course?.nome, r.titolo)]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </div>
         </div>

@@ -263,3 +263,30 @@ export function missing(
   }
   return needs;
 }
+
+// Nomi e sezioni: iniziale maiuscola per tutti, anche se scritti TUTTO MAIUSCOLO o tutto minuscolo.
+// Un testo già in maiuscolo/minuscolo misto (Di Cataldo, D’Angelo) resta com’è.
+export function properCase(value?: string | null) {
+  const t = (value ?? '').trim();
+  if (!t) return '';
+  if (t !== t.toUpperCase() && t !== t.toLowerCase()) return t;
+  return t.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+}
+
+// Il ruolo come lo leggono le persone: «ambito» è il nome interno del Responsabile di Contesto.
+export function roleLabel(
+  ruolo?: string | null,
+  contesto?: string | null,
+  corso?: string | null,
+  nomeCorso?: string | null,
+  titolo?: string | null,
+) {
+  if (ruolo === 'admin') return titolo || 'Responsabile di Area';
+  if (ruolo === 'ambito') return ['Responsabile di Contesto', contesto].filter(Boolean).join(' · ');
+  if (ruolo === 'maestro')
+    return ['Maestro delle Tecniche', [corso, nomeCorso].filter(Boolean).join(' ')]
+      .filter((x) => x)
+      .join(' · ');
+  if (ruolo === 'settore') return 'Settore';
+  return '';
+}

@@ -6,7 +6,7 @@ import { profili } from '#lib/server/schema.ts';
 import { approved, effectiveProfile } from '#lib/server/auth.ts';
 import { dashboard, publicProfile, available } from '#lib/server/dashboard.ts';
 import { changeCourse } from '#lib/server/course.ts';
-import { manage, updateProfile } from '#lib/server/profiles.ts';
+import { manage, setTitle, updateProfile } from '#lib/server/profiles.ts';
 import { saveBio, removePhoto } from '#lib/server/storage.ts';
 import { question } from '#lib/server/questions.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -32,6 +32,7 @@ export const actions = {
         if (action === 'profile') return updateProfile(tx, p, f);
         approved(p);
         if (action === 'manage') return manage(tx, p, f);
+        if (action === 'title') return setTitle(tx, p, f);
         if (action === 'bio') return saveBio(tx, p.user_id, f);
         if (['ask', 'answer', 'escalate', 'vote'].includes(action)) return question(tx, p, action, f);
         return changeCourse(tx, p, action, f);
