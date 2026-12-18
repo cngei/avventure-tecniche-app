@@ -112,7 +112,6 @@ export const dayBounds = (ambito: string) =>
 export function timeline(
   rows: Pick<Moment, 'blocco' | 'ora_fissa' | 'durata_min'>[],
   ambito: string,
-  reflection = 0,
   begin = '',
 ) {
   const day = dayBounds(ambito);
@@ -128,14 +127,14 @@ export function timeline(
           ? end > 720
             ? 'Pausa pranzo'
             : ''
-          : end > day.end - 10 - FEEDBACK_MIN - reflection
-            ? 'Rielaborazione, feedback o chiusura'
+          : end > day.end - 10 - FEEDBACK_MIN
+            ? 'Raccolta feedback o chiusura'
             : '';
     cursor[block] = end;
     return { start, end, warning };
   });
 }
-export function timetable(rows: Moment[], ambito: string, reflection = 0, begin = '') {
+export function timetable(rows: Moment[], ambito: string, begin = '') {
   const day = dayBounds(ambito),
     start = begin ? minutes(begin) : day.start;
   const fixed = (start: number, end: number, title: string) => ({
@@ -146,7 +145,7 @@ export function timetable(rows: Moment[], ambito: string, reflection = 0, begin 
     warning: '',
   });
   return [
-    ...timeline(rows, ambito, reflection, begin).map((t, i) => ({
+    ...timeline(rows, ambito, begin).map((t, i) => ({
       ...t,
       title: rows[i].titolo,
       leader: rows[i].affidato_a ?? '',
@@ -156,11 +155,6 @@ export function timetable(rows: Moment[], ambito: string, reflection = 0, begin 
       : []),
     fixed(start, start + 10, 'Quadrato di apertura'),
     fixed(720, 810, 'Pausa pranzo'),
-    fixed(
-      day.end - 10 - FEEDBACK_MIN - reflection,
-      day.end - 10 - FEEDBACK_MIN,
-      'Rielaborazione' + (reflection ? '' : ' · durata da scrivere'),
-    ),
     fixed(day.end - 10 - FEEDBACK_MIN, day.end - 10, 'Raccolta feedback · 5 minuti fissi'),
     fixed(
       day.end - 10,
