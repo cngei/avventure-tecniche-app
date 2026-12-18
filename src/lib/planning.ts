@@ -166,6 +166,7 @@ export const LIVELLI = [
 
 export type Requirements = {
   output_concreto: string;
+  rielab_come: string;
   livello: string;
   scelta: { cosa: string; esiti: string[] };
   modi: string[];
@@ -188,6 +189,7 @@ export function defaults(r?: Partial<Requirements> | null): Requirements {
   while (scaletta.length < 3) scaletta.push({ min: '', cosa: '' });
   return {
     output_concreto: r?.output_concreto ?? '',
+    rielab_come: r?.rielab_come ?? '',
     livello: r?.livello ?? '',
     scelta: { cosa: r?.scelta?.cosa ?? '', esiti },
     modi: r?.modi ?? [],
