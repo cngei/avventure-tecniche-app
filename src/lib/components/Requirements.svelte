@@ -60,7 +60,8 @@
       <p class="note">
         Almeno 15 minuti, dopo l’ultima attività e prima della Raccolta feedback. Si rielabora ciò
         che si è saputo e saputo fare: cosa ho capito, cosa so fare adesso che prima non sapevo. Il
-        momento è già nel programma: scrivi quanto dura e come lo svolgi.
+        momento è già nel programma: scrivi quanto dura e come lo svolgi. Lo progetti tu insieme ai
+        Capi Corso, che poi lo conducono con i ragazzi.
       </p>
       <label>
         Come la svolgerai<textarea
@@ -93,8 +94,8 @@
         <b>Raccolta feedback</b>: 5 minuti fissi, già nel programma, subito dopo la rielaborazione e
         prima del quadrato di chiusura. I ragazzi rispondono a tre domande su fogli A4 con gli
         sticker, non in app e non con strumenti digitali. I fogli li prepara il Responsabile di
-        Contesto; tu li raccogli e glieli consegni, possibilmente in formato digitale, con le parole
-        dei ragazzi, aggregate per pattuglia e mai per nome.
+        Contesto; i Capi Corso li raccolgono e glieli consegnano, possibilmente in formato digitale,
+        con le parole dei ragazzi, aggregate per pattuglia e mai per nome.
       </p>
       {@render help('output')}
       <p class="note">
