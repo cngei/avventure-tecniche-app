@@ -56,9 +56,8 @@
         <summary>Cosa resta in mano alla pattuglia</summary>
         {@render help('output')}
         <p class="note">
-          Non è la frase dell’abstract. Qui scrivi, nero su bianco, l’oggetto o il risultato che la
-          pattuglia porta a casa: deciso prima del campo, verificabile a fine giornata, da raccontare,
-          mostrare o insegnare ad altri. Lo vediamo solo noi.
+          Qui scrivi, nero su bianco, l’oggetto o il risultato che la pattuglia porta a casa: deciso
+          prima del campo, verificabile a fine giornata, da raccontare, mostrare o insegnare ad altri.
         </p>
         <label>
           Cosa resta in mano alla pattuglia, in una o due frasi<textarea
