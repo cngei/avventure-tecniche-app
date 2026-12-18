@@ -7,7 +7,7 @@
 
 <h1 class="display h1">Le domande <span class="emphasis">aperte</span></h1>
 {#if a.p.ruolo === 'ambito'}<p>
-    Qui trovi le domande dei Maestri del tuo contesto. Puoi rispondere o girarle ai Responsabili AT.
+    Qui trovi le domande dei Maestri del tuo contesto. Puoi rispondere o girarle ai Responsabili di Area.
   </p>{:else if a.p.ruolo === 'admin'}<p>
     Rispondi alle domande salite dai contesti. Il Maestro troverà la risposta nel diario di bordo.
   </p>{/if}
@@ -21,12 +21,12 @@
     <label>Serve una risposta entro<input type="date" name="entro" min={a.today} /></label>
     <p class="note">
       Appena la pubblichi arriva una mail al tuo Responsabile di Contesto. Se entro 5 giorni lavorativi
-      nessuno risponde, sale ai Responsabili AT.
+      nessuno risponde, sale ai Responsabili di Area.
     </p>
     <button class="btn" name="action" value="ask">Pubblica la domanda</button>
   </form>
 {/if}
-{#each [['salita', 'Salite ai Responsabili AT'], ['aperta', 'In attesa di risposta'], ['risposta', 'Con risposta']] as [status, title]}
+{#each [['salita', 'Salite ai Responsabili di Area'], ['aperta', 'In attesa di risposta'], ['risposta', 'Con risposta']] as [status, title]}
   <section class="form">
     <h2 class="h2">{title}</h2>
     {#each a.questionsList.filter((row) => row.q.stato === status) as { q, nome, cognome, count, voted } (q.id)}
@@ -64,7 +64,7 @@
                     value="escalate"
                     formnovalidate
                   >
-                    Gira ai Responsabili AT
+                    Gira ai Responsabili di Area
                   </button>{/if}
               </div>
             </form>

@@ -34,7 +34,7 @@
       Riaprire una consegna approvata · {approved.length}
     </summary>
     <p class="note">
-      Solo i Responsabili AT. La consegna torna al Maestro come revisione, con la tua nota, e lui riceve
+      Solo i Responsabili di Area. La consegna torna al Maestro come revisione, con la tua nota, e lui riceve
       una mail. Se riapri un abstract approvato, esce dal catalogo finché non viene riletto.
     </p>
     {#each approved as d (d.id)}{@render card(d)}{/each}

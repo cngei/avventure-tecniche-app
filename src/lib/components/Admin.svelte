@@ -3,7 +3,7 @@
   import type { Dashboard } from '../server/dashboard';
   import Reviews from './Reviews.svelte';
   import Instances from './Instances.svelte';
-  import { euro, states, stages } from '../domain';
+  import { euro, states, stages, properCase, roleLabel } from '../domain';
   let { a }: { a: Dashboard } = $props();
 </script>
 
@@ -16,15 +16,36 @@
     {#each a.people.filter((p) => p.approvato === ok) as p (p.user_id)}
       <article class="panel form">
         <div>
-          <b>{p.nome} {p.cognome} · {p.sezione ?? ''}</b>
+          <b>{[properCase(p.nome) + ' ' + properCase(p.cognome), properCase(p.sezione)].filter(Boolean).join(' · ')}</b>
           <p class="note">{p.email} · {p.telefono ?? ''}</p>
           <span class="kicker">
             {p.ruolo === 'admin'
-              ? 'Responsabile AT · Keycloak'
-              : (p.ruolo ?? (p.revocato ? 'Revocato' : 'In attesa'))}
-            {p.corso ?? p.ambito ?? ''}
+              ? roleLabel('admin', null, null, null, p.titolo) + ' · Keycloak'
+              : p.ruolo
+                ? roleLabel(p.ruolo, p.ambito, p.corso, a.arc.find((c) => c.codice === p.corso)?.nome)
+                : p.revocato
+                  ? 'Revocato'
+                  : 'In attesa'}
           </span>
         </div>
+        {#if a.p.ruolo === 'admin' && p.ruolo === 'admin'}
+          <form method="post" class="row" use:enhance>
+            <input type="hidden" name="id" value={p.user_id} /><input
+              type="hidden"
+              name="action"
+              value="title"
+            />
+            <label>
+              Titolo in rubrica<input
+                name="titolo"
+                maxlength="60"
+                value={p.titolo ?? ''}
+                placeholder="Responsabile di Area"
+              />
+            </label>
+            <button class="btn sm">Salva titolo</button>
+          </form>
+        {/if}
         {#if a.p.ruolo === 'admin' && p.user_id !== a.p.user_id && p.ruolo !== 'admin'}
           <form method="post" class="row" use:enhance>
             <input type="hidden" name="id" value={p.user_id} /><input
