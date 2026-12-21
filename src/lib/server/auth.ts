@@ -23,13 +23,14 @@ export function isKeycloakAdmin(
   subject: string,
   clientId: string,
 ) {
-  if (
-    token.active !== true ||
-    token.sub !== subject ||
-    token.iss !== issuer ||
-    token.client_id !== clientId
-  )
-    error(401, 'Identità Keycloak non valida.');
+  const failed = [
+    token.active !== true && 'active',
+    token.sub !== subject && 'sub',
+    token.iss !== issuer && 'iss',
+    token.client_id !== clientId && 'client_id',
+  ].filter(Boolean);
+  if (failed.length)
+    error(401, `Identità Keycloak non valida (controllo fallito: ${failed.join(', ')}).`);
   const realm = z.object({ roles: z.array(z.string()) }).safeParse(token.realm_access);
   return realm.success && realm.data.roles.includes('ADMIN_AT27');
 }
