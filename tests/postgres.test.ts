@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, afterAll } from 'vitest';
 import { db, pool } from '../src/lib/server/db';
 import { identify } from '../src/lib/server/auth';
-import { profili, corsi } from '../src/lib/server/schema';
+import { profili, corsi, schede, versioniModuli } from '../src/lib/server/schema';
 import { eq } from 'drizzle-orm';
 import { updateProfile } from '../src/lib/server/profiles';
-import { changeCourse } from '../src/lib/server/course';
+import { changeCourse, readCourse } from '../src/lib/server/course';
 const local = process.env.DATABASE_URL && new URL(process.env.DATABASE_URL).pathname === '/at_test';
 afterAll(() => pool.end());
 test.skipIf(!local)(
@@ -105,3 +105,39 @@ test.skipIf(!local)(
     }
   },
 );
+test.skipIf(!local)('testo e versione si leggono sempre dalla stessa fotografia', async () => {
+  const p = { approvato: true, revocato: false, ruolo: 'admin' } as Parameters<typeof readCourse>[0];
+  await db.insert(corsi).values({ codice: 'T9', nome: 'Test', ambito: 'Test', ordine: 9 });
+  let attivo = true;
+  try {
+    const scrive = (async () => {
+      for (let i = 0; attivo; i++)
+        await db.transaction(async (tx) => {
+          const dati = { titolo: String(i) },
+            versione = String(i);
+          await tx
+            .insert(schede)
+            .values({ corso: 'T9', dati })
+            .onConflictDoUpdate({ target: schede.corso, set: { dati } });
+          await tx
+            .insert(versioniModuli)
+            .values({ corso: 'T9', modulo: 'sheet', versione })
+            .onConflictDoUpdate({
+              target: [versioniModuli.corso, versioniModuli.modulo],
+              set: { versione },
+            });
+        });
+    })();
+    for (let i = 0; i < 400; i++) {
+      const letto = await readCourse(p, 'T9', 'scheda');
+      expect(letto.versions.sheet).toBe(letto.sheet.titolo);
+    }
+    attivo = false;
+    await scrive;
+  } finally {
+    attivo = false;
+    await db.delete(versioniModuli).where(eq(versioniModuli.corso, 'T9'));
+    await db.delete(schede).where(eq(schede.corso, 'T9'));
+    await db.delete(corsi).where(eq(corsi.codice, 'T9'));
+  }
+});
