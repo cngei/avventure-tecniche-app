@@ -222,6 +222,15 @@ export const numeri = table('numeri_campo', {
   nota: text(),
   aggiornato_il: now(),
 });
+export const numeri_storico = table('numeri_storico', {
+  id: serial().primaryKey(),
+  quando: now(),
+  autore: user(),
+  prima: jsonb().$type<Record<string, number | null>>().notNull(),
+  dopo: jsonb().$type<Record<string, number | null>>().notNull(),
+  corsi_aggiornati: zero(),
+  corsi_congelati: zero(),
+});
 export const documenti = table('documenti', {
   slug: text().primaryKey(),
   titolo: text().notNull(),

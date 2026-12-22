@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumeriAdmin from './NumeriAdmin.svelte';
   import type { Dashboard } from '../server/dashboard';
   import { dateLabel, clock } from '../domain';
   let { a }: { a: Dashboard } = $props();
@@ -70,6 +71,7 @@
   {:else}<p>Nessuna scadenza.</p>{/each}
 {:else}
   <h1 class="display h1">I numeri del campo</h1>
+  <NumeriAdmin {a} />
   <div class="grid3">
     {#each [...new Set(a.arc.map((c) => c.ambito))] as area}
       {@const group = a.arc.filter((c) => c.ambito === area)}

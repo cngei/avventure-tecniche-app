@@ -14,6 +14,7 @@ import {
   riunioni,
   attivita,
   numeri,
+  numeri_storico,
   documenti,
   prove,
   specialita,
@@ -206,9 +207,14 @@ export async function dashboard(p: Profile, url: URL) {
     po ? db.select().from(prove).orderBy(prove.n) : [],
     ['scheda', 'corso'].includes(view) ? document('spunti') : null,
   ]);
+  const storico =
+    p.ruolo === 'admin' && view === 'numeri'
+      ? await db.select().from(numeri_storico).orderBy(desc(numeri_storico.id)).limit(8)
+      : [];
   return {
     p: publicProfile(p),
     view,
+    storico,
     deliveries,
     arc,
     courses,
