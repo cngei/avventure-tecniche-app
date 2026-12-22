@@ -120,6 +120,13 @@
       "when": 1797933600000,
       "tag": "0016_cosa_portate_voi",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797937200000,
+      "tag": "0017_regola_zaino",
+      "breakpoints": true
     }
   ]
 }

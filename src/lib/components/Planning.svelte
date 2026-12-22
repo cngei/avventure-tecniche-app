@@ -114,8 +114,8 @@
 </p>
 <p class="note">
   Da casa arriva solo quello che è scritto in «Cosa mettere nello zaino» nell’abstract:
-  <b>{r.sheet.portate || 'non ancora scritto'}</b>. Dopo l’Ok si può togliere, mai aggiungere: quello che
-  serve in più lo fornisce il corso.
+  <b>{r.sheet.portate || 'non ancora scritto'}</b>. Dopo l’Ok all’abstract puoi togliere un oggetto
+  dall’elenco, ma non aggiungerne: se ti serve altro, lo procura il corso con il suo budget.
 </p>
 {#if !r.items.length}<p class="note">Nessun materiale: se non serve niente, va bene così.</p>{/if}
 {#each [...r.items, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}
