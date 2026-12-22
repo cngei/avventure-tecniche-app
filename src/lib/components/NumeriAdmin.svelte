@@ -1,5 +1,7 @@
 <script lang="ts">
   import { invio } from '../forms';
+  import { salvati } from '../avvisi';
+  import { aggiorna } from '../dati';
   import type { Dashboard } from '../server/dashboard';
   import { INPUTS, RULES, derive, type InputKey } from '../numeri';
   let { a }: { a: Dashboard } = $props();
@@ -43,8 +45,10 @@
       class="form"
       use:invio={() =>
         async ({ update, result }) => {
-          await update({ reset: false });
-          if (result.type === 'success') draft = {};
+          if (result.type !== 'success') return update({ reset: false });
+          salvati.update((n) => n + 1);
+          await aggiorna();
+          draft = {};
         }}
     >
       <input type="hidden" name="action" value="numeri" />
