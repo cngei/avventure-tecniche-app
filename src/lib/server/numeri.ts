@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { INPUTS, derive, type InputKey } from '../numeri';
+import { INPUTS, derive, textValues, type InputKey } from '../numeri';
 import { consegne, corsi, numeri, numeri_storico } from './schema';
 import { baseCount, distribute, settingsMap, totals } from './enrollment';
 import type { Tx } from './db';
@@ -19,8 +19,6 @@ export async function saveNumbers(tx: Tx, p: Profile, f: FormData) {
     if (before[i.key] !== v) changed.push(i.key);
     next[i.key] = v;
   }
-  if (next.ragazzi_min_istanza! > next.ragazzi_max_istanza!)
-    error(400, 'I ragazzi minimi per istanza superano i massimi.');
   const all = await tx.select().from(corsi);
   const contesti = new Set(all.map((c) => c.ambito)).size || 1;
   const derived = derive(next as Record<InputKey, number>, contesti);
@@ -68,4 +66,22 @@ export async function saveNumbers(tx: Tx, p: Profile, f: FormData) {
     corsi_aggiornati: updated,
     corsi_congelati: frozen.size,
   });
+}
+
+// Segnaposto per i testi: numeri correnti dal database.
+export async function textVars(db: Pick<Tx, 'select'>) {
+  const rows = await db.select().from(numeri);
+  const f = Object.fromEntries(rows.map((x) => [x.chiave, x.valore]));
+  const updated = rows
+    .filter((x) => INPUTS.some((i) => i.key === x.chiave))
+    .map((x) => x.aggiornato_il)
+    .sort()
+    .at(-1);
+  const when = (updated ? new Date(updated) : new Date()).toLocaleDateString('it-IT', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Rome',
+  });
+  return textValues(f, await db.select().from(corsi), when);
 }
