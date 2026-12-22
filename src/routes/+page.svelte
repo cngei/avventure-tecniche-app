@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { enhance } from '$app/forms';
+  import { invio } from '#lib/forms.ts';
+  import Avvisi from '#lib/components/Avvisi.svelte';
   import { beforeNavigate } from '$app/navigation';
   beforeNavigate(({ cancel, willUnload }) => {
     if (
@@ -91,6 +92,7 @@
     if (!(e.target as Element).closest('.ngb')) menu = '';
   }}
 />
+<Avvisi />
 {#if message}<div class="toast" role="status">{message}</div>{/if}
 {#if !app}
   <main class="authwrap">
@@ -104,7 +106,7 @@
           {#if pending.p.telefono}<p class="note">
               Richiesta inviata. Attendi l’assegnazione del ruolo oppure scegli un corso libero.
             </p>{/if}
-          <form method="post" class="form" use:enhance>
+          <form method="post" class="form" use:invio>
             <Contacts p={pending.p} />
             <label>
               Il tuo corso<select name="assignment">
