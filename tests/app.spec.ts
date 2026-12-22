@@ -299,9 +299,9 @@ test('plan form preserves requirements, supports home materials and checks submi
   );
   await page.getByLabel('Cosa resta in mano').fill('Un ricordo della giornata in pattuglia');
   await page.getByLabel('Collaborazione ·').check();
-  await page.getByLabel('Quando decide la pattuglia?').fill('A metà mattina');
-  await page.getByLabel('Esito 1').fill('Esplorare');
-  await page.getByLabel('Esito 2').fill('Costruire');
+  await page.getByLabel('Su cosa decidono?').fill('A metà mattina');
+  await page.getByLabel('Scelta A').fill('Esplorare');
+  await page.getByLabel('Scelta B').fill('Costruire');
   await page.getByLabel('Parlare ·').check();
   await page.getByLabel('Dimostrare ·').check();
   await page.locator('[name=piano_b]').fill('Riparo al coperto');
@@ -314,7 +314,7 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.evaluate(() =>
     document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)),
   );
-  await expect(page.getByLabel('Esito 2')).toHaveValue('Costruire');
+  await expect(page.getByLabel('Scelta B')).toHaveValue('Costruire');
   expect((await postCourse(page, { action: 'deliver', tipo: 'completa' })).status()).toBe(400);
 });
 
@@ -430,4 +430,156 @@ test('Keycloak promotion and removal invalidate other sessions and preserve the 
     admins.delete('maestro');
     await other.close();
   }
+});
+
+const TESTO = 'La pattuglia accende il fuoco senza fiammiferi e lo tiene vivo tutta la notte.';
+const barra = (page: Page) => page.locator('.avvisi');
+async function schedaPulita(page: Page) {
+  await db.query(`delete from consegne where corso='ER1'; delete from schede where corso='ER1';
+ delete from versioni_moduli where corso='ER1'; delete from momenti where corso='ER1';
+ delete from materiali where corso='ER1'; delete from capi_corso where corso='ER1';
+ update corsi set principale_candidate=null where codice='ER1'`);
+  await login(page, 'maestro');
+  await page.goto('/?v=scheda', { waitUntil: 'networkidle' });
+}
+const salvato = async () =>
+  (
+    await db.query(
+      "select dati->>'cosa' as cosa, dati->>'output' as output from schede where corso='ER1'",
+    )
+  ).rows[0];
+
+test('sessione scaduta: il testo resta e si salva dopo il rientro', async ({ page, context }) => {
+  await schedaPulita(page);
+  await context.clearCookies();
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('la sessione è scaduta');
+  await expect(page.locator('[name=cosa]')).toHaveValue(TESTO);
+  expect(await salvato()).toBeUndefined();
+  const [altra] = await Promise.all([
+    context.waitForEvent('page'),
+    barra(page).getByRole('link').click(),
+  ]);
+  await altra.locator('button[name=user][value=maestro]').click();
+  await expect(altra.getByRole('button', { name: 'Esci', exact: true })).toBeVisible();
+  await altra.close();
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  expect(
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('at_bozza'))),
+  ).toEqual([]);
+});
+test('app in riavvio e rete assente: riprova da sola senza perdere niente', async ({
+  page,
+  context,
+}) => {
+  await schedaPulita(page);
+  let giu = true;
+  await page.route('**/*', (r) =>
+    giu && r.request().method() === 'POST'
+      ? r.fulfill({ status: 503, contentType: 'text/plain', body: 'no available server' })
+      : r.continue(),
+  );
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await page.locator('[name=output]').fill('Continuo a scrivere mentre è giù.');
+  giu = false;
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(salvato).toEqual({ cosa: TESTO, output: 'Continuo a scrivere mentre è giù.' });
+  await context.setOffline(true);
+  await page.locator('[name=output]').fill('Scritto in treno, senza campo.');
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await context.setOffline(false);
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(async () => (await salvato()).output).toBe('Scritto in treno, senza campo.');
+});
+test('risposta persa dopo un salvataggio riuscito: nessun falso conflitto', async ({ page }) => {
+  await schedaPulita(page);
+  let persa = 1;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST' || !persa) return r.continue();
+    persa--;
+    await r.fetch();
+    await r.abort();
+  });
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await page.locator('[name=output]').fill('Aggiunta dopo la risposta persa.');
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(salvato).toEqual({ cosa: TESTO, output: 'Aggiunta dopo la risposta persa.' });
+});
+test('pagina chiusa senza salvare: la bozza si ritrova e si rimette', async ({ page, context }) => {
+  await schedaPulita(page);
+  await page.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await page.close();
+  const nuova = await context.newPage();
+  await nuova.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await expect(barra(nuova)).toContainText('testo non salvato');
+  await expect(nuova.locator('[name=cosa]')).toHaveValue('');
+  await barra(nuova).getByText('Rimetti il testo').click();
+  await expect(nuova.locator('[name=cosa]')).toHaveValue(TESTO);
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  await nuova.reload({ waitUntil: 'networkidle' });
+  await expect(nuova.locator('[name=cosa]')).toHaveValue(TESTO);
+  await expect(barra(nuova)).toHaveCount(0);
+});
+test('due finestre: nessuna sovrascrive l’altra senza chiedere', async ({ page, context }) => {
+  await schedaPulita(page);
+  const altra = await context.newPage();
+  await altra.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  await page.locator('[name=output]').fill('Secondo salvataggio della stessa finestra.');
+  await expect.poll(async () => (await salvato()).output).toContain('Secondo');
+  await expect(barra(page)).toHaveCount(0);
+  await altra.locator('[name=output]').fill('Dalla seconda finestra.');
+  await expect(barra(altra)).toContainText('modificata in un’altra finestra');
+  expect((await salvato()).cosa).toBe(TESTO);
+  await barra(altra).getByText('Carico l’altra').click();
+  await expect(altra.locator('[name=cosa]')).toHaveValue(TESTO);
+  await altra.waitForLoadState('networkidle');
+  await altra.locator('[name=output]').fill('Ora riparte da quella giusta.');
+  await expect.poll(async () => (await salvato()).output).toBe('Ora riparte da quella giusta.');
+  await page.locator('[name=cosa]').fill('Decido io quale vale, da qui.');
+  await expect(barra(page)).toContainText('modificata in un’altra finestra');
+  await barra(page).getByText('Tengo quella che vedo qui').click();
+  await expect(barra(page)).toHaveCount(0);
+  await expect.poll(async () => (await salvato()).cosa).toBe('Decido io quale vale, da qui.');
+});
+test('momenti, materiali e Capi Corso: conflitti rilevati, telefoni mai nel browser', async ({
+  page,
+  context,
+}) => {
+  await schedaPulita(page);
+  await db.query(`insert into momenti(corso,titolo) values('ER1','Fuoco');
+ insert into materiali(corso,nome) values('ER1','Corda'); insert into capi_corso(corso,nome) values('ER1','Ada')`);
+  const altra = await context.newPage();
+  for (const p of [page, altra]) await p.goto('/?v=corso', { waitUntil: 'networkidle' });
+  for (const p of [page, altra])
+    await p
+      .locator('.moment details')
+      .first()
+      .evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await page.locator('.moment [name=titolo]').fill('Fuoco vivo');
+  await expect
+    .poll(async () => (await db.query("select titolo from momenti where corso='ER1'")).rows[0].titolo)
+    .toBe('Fuoco vivo');
+  await altra.locator('.moment [name=cosa_si_fa]').fill('Si raccoglie la legna.');
+  await expect(barra(altra)).toContainText('modificata in un’altra finestra');
+  await page.locator('[name=nome]').first().fill('Corda lunga');
+  await page.waitForTimeout(1500);
+  await page.locator('[name=nome]').first().fill('Corda lunga 10 m');
+  await expect
+    .poll(async () => (await db.query("select nome from materiali where corso='ER1'")).rows[0].nome)
+    .toBe('Corda lunga 10 m');
+  await expect(barra(page)).toHaveCount(0);
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await context.setOffline(true);
+  await page.locator('[name=telefono]').first().fill('0000000');
+  await expect(barra(page)).toContainText('Non chiudere questa pagina');
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('0000000');
+  await context.setOffline(false);
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
 });
