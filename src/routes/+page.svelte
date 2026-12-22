@@ -5,6 +5,8 @@
   import { untrack } from 'svelte';
   import { browser } from '$app/env';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
+  import { page } from '$app/state';
+  import { freschi } from '#lib/dati.ts';
   import { salvati } from '#lib/avvisi.ts';
   import { apriBozze, togliTutte } from '#lib/bozze.ts';
   beforeNavigate(({ cancel, willUnload }) => {
@@ -29,8 +31,14 @@
   import Admin from '#lib/components/Admin.svelte';
   import Calendar from '#lib/components/Calendar.svelte';
   let { data, form }: PageProps = $props();
-  let app = $derived(data.app);
-  let pending = $derived(data.pending);
+  const dati = $derived($freschi?.href === page.url.href ? $freschi.dati : data);
+  // Quando la pagina ricarica i suoi dati, quelli presi a parte sono superati.
+  $effect.pre(() => {
+    void data;
+    untrack(() => freschi.set(null));
+  });
+  let app = $derived(dati.app);
+  let pending = $derived(dati.pending);
   // Prima che i moduli si montino e cerchino le loro bozze.
   if (browser) untrack(() => apriBozze(app?.p.user_id ?? pending?.p.user_id));
   let menu = $state('');

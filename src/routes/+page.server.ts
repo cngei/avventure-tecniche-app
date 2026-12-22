@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { z, ZodError } from 'zod';
 import { db, type Tx } from '#lib/server/db.ts';
 import { invii, profili } from '#lib/server/schema.ts';
-import { approved, effectiveProfile } from '#lib/server/auth.ts';
+import { approved, effectiveProfile, type Profile } from '#lib/server/auth.ts';
 import { dashboard, publicProfile, available } from '#lib/server/dashboard.ts';
 import { changeCourse } from '#lib/server/course.ts';
 import { manage, setTitle, updateProfile } from '#lib/server/profiles.ts';
@@ -13,13 +13,13 @@ import { question } from '#lib/server/questions.ts';
 import { saveNumbers } from '#lib/server/numeri.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, url }) => {
-  const p = locals.profile;
+async function dati(p: Profile | null, url: URL) {
   if (!p) return { app: null, pending: null };
   if (!p.approvato)
     return { app: null, pending: { p: publicProfile(p), courses: p.revocato ? [] : await available() } };
   return { app: await dashboard(p, url), pending: null };
-};
+}
+export const load: PageServerLoad = ({ locals, url }) => dati(locals.profile, url);
 // Lo stesso invio, ripetuto perché la risposta si era persa, si riconosce dalla ricevuta.
 async function ripetuto(tx: Tx, user_id: string, f: FormData) {
   if (!f.has('invio')) return null;
@@ -41,11 +41,15 @@ async function ripetuto(tx: Tx, user_id: string, f: FormData) {
   return { ripetuto: true, uguale: primo.impronta === impronta };
 }
 export const actions = {
-  default: async ({ locals, request }) => {
+  default: async ({ locals, request, url }) => {
     const id = locals.profile?.user_id;
     if (!id) error(401, 'Sessione scaduta');
     const f = await request.formData(),
       action = String(f.getAll('action').at(-1));
+    if (action === 'aggiorna') {
+      const quando = Date.now();
+      return { quando, dati: await dati(locals.profile, url) };
+    }
     try {
       let gia: Awaited<ReturnType<typeof ripetuto>> = null;
       const removed = await db.transaction(async (tx) => {
