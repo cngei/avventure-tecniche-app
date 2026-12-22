@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { editor } from '../forms';
-  import { labels, checks, type Abstract } from '../domain';
+  import { labels, checks, RISPONDE, type Abstract } from '../domain';
   import { esempiLivello, esempiGenerici } from '../livelli';
   import Spunti from './Spunti.svelte';
   import Esito from './Esito.svelte';
@@ -188,7 +188,7 @@
       'Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.',
     )}
     <label>
-      6 · Cosa vi serve per partire · cosa deve già saper fare un ragazzo<textarea
+      6 · Cosa dovete già saper fare · solo capacità, niente oggetti<textarea
         name="capacita"
         bind:value={d.capacita}
         placeholder="Indica le capacità necessarie. Se non ci sono prerequisiti, scrivi «Niente»."
@@ -198,7 +198,18 @@
       "Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Niente». Se non sai ancora cosa serve, lascia il campo vuoto: nel catalogo non compare niente e se ne parla con gli AT. Quando una capacità vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.",
       '«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»',
     )}
-    <h3>7 · Etichette · da una a tre, la prima è la principale</h3>
+    <label>
+      7 · Cosa portate voi · gli oggetti che porta la pattuglia, uno per riga<textarea
+        name="portate"
+        bind:value={d.portate}
+        placeholder="Al massimo 3 cose, per pattuglia. Se non serve niente, scrivi «Niente»."></textarea>
+    </label>
+    {@render help(
+      'Al massimo 3 cose, per pattuglia e non a testa. Solo oggetti che una pattuglia ha già o può farsi prestare: niente acquisti. Scrivi il minimo che basta e, nell’ultima riga, cosa succede se non ce l’hanno: nessuno deve rinunciare al corso per un oggetto. Se non serve niente, scrivi «Niente». Dopo l’Ok all’abstract si può togliere qualcosa (scrivi ai Responsabili di Area), mai aggiungere: quello che serve in più lo fornisce il corso. ' +
+        RISPONDE,
+      'per Videomaking: «Un apparecchio che fa video, con caricatore e memoria libera: macchina fotografica o telefono. Se non l’avete, scegliete lo stesso il corso e ditelo al vostro Capo Reparto.»',
+    )}
+    <h3>8 · Etichette · da una a tre, la prima è la principale</h3>
     {@render help(
       "Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata. Spunta per prima l'etichetta che descrive meglio il corso: conta di più della seconda e della terza.",
     )}
@@ -215,7 +226,7 @@
         </button>{/each}
     </div>
     {#each tags as t}<input type="hidden" name="etichette" value={t} />{/each}
-    <h3>8 · Le tre domande del livello · sì o no, per capire a che punto è la pattuglia</h3>
+    <h3>9 · Le tre domande del livello · sì o no, per capire a che punto è la pattuglia</h3>
     {@render help(
       "Servono ai Capi Reparto per capire con che livello arriva la pattuglia e per formare gruppi che si abbinano bene. Scrivi tre domande concrete su cose che si possono verificare, tutte specifiche del tuo corso, a cui si risponde sì o no. Una sola cosa per domanda (niente «e... e...»), con parole da ragazzo di 12-16 anni. Mettile in scala, dalla più facile alla più difficile: la pattuglia si ferma al primo «no» e i «sì» successivi non contano. «Sì» vale solo se è vero per la maggior parte della pattuglia. Niente domande vaghe sull'atteggiamento. Per dire «senza un adulto» puoi variare: in autonomia, senza supervisione, senza supporto, senza accompagnamento.",
       'per Canoa: «Avete già pagaiato su una canoa o un kayak, almeno una volta?», «Sapete andare dritti in canoa in due, senza ribaltarvi?», «Se la canoa si rovescia, sapete come mettervi in salvo?». Da evitare: «Sapete lavorare in gruppo?» e le domande doppie come «Sapete accendere un fuoco e spegnerlo del tutto?»',
@@ -236,7 +247,9 @@
       </label>
     {/each}
     {#if r.editable}
-      <p class="kicker">{Object.values(criteria).filter(Boolean).length}/8 indicazioni rispettate</p>
+      <p class="kicker">
+        {Object.values(criteria).filter(Boolean).length}/{Object.keys(criteria).length} indicazioni rispettate
+      </p>
       <div class="row">
         {#each Object.entries(criteria) as [key, done]}<span class:positive={done}>
             {done ? '✓' : '○'}
@@ -277,8 +290,10 @@
   <p>{d.fisico ?? '—'}</p>
   <h3>Etichette</h3>
   <p>{tags.join(' · ') || '—'}</p>
-  <h3>Cosa vi serve per partire</h3>
+  <h3>Cosa dovete già saper fare</h3>
   <p>{d.capacita || '—'}</p>
+  <h3>Cosa portate voi</h3>
+  <p class="righe">{d.portate || '—'}</p>
   <h3>Tre domande per decidere il livello</h3>
   <ol>
     {#each questions as q}<li>{q || '—'}</li>{/each}
@@ -286,6 +301,9 @@
 </section>
 
 <style>
+  .righe {
+    white-space: pre-line;
+  }
   .fh {
     margin: -0.4rem 0 0.6rem;
     font-size: 0.9rem;
