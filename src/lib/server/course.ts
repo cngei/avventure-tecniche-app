@@ -162,6 +162,7 @@ async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: For
       cosa: text,
       output: text,
       capacita: text,
+      portate: text.default(''),
       prova_note: text,
       fisico: z.enum(['', 'Basso', 'Medio', 'Alto']),
     })
