@@ -856,6 +856,31 @@ test('punti 15 e 16: avviso onesto, unico per tutti i moduli e piccolo sul telef
   await context.setOffline(false);
   await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
 });
+test('rete che cade subito dopo un salvataggio: il modulo resta e si continua a scrivere', async ({
+  page,
+}) => {
+  await schedaPulita(page);
+  let giu = false;
+  // Il salvataggio passa, da lì in poi non passa più niente.
+  await page.route('**/*', async (r) => {
+    if (giu) return r.abort();
+    const salva = (r.request().postData() ?? '').includes('versione_nuova');
+    await r.continue();
+    if (salva) giu = true;
+  });
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  await page.waitForTimeout(1500);
+  await expect(page.locator('[name=cosa]')).toHaveValue(TESTO);
+  await page.locator('[name=output]').fill('Scritto quando la rete non c’è già più.');
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(page.locator('[name=output]')).toHaveValue('Scritto quando la rete non c’è già più.');
+  await page.unroute('**/*');
+  await expect
+    .poll(async () => (await salvato()).output, { timeout: 20000 })
+    .toBe('Scritto quando la rete non c’è già più.');
+  await expect(barra(page)).toHaveCount(0);
+});
 test('rete ferma, finestre vecchie e Capi Corso', async ({ page, context }) => {
   test.setTimeout(90000);
   await schedaPulita(page);
