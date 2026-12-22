@@ -92,6 +92,13 @@
       "when": 1797630000000,
       "tag": "0012_rielaborazione_consigliata",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797716400000,
+      "tag": "0013_numeri_storico",
+      "breakpoints": true
     }
   ]
 }
