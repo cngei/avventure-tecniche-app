@@ -104,7 +104,10 @@ test('supervisors, restricted questions and administration', async ({ page }) =>
 test('abstract, staff and authorized photo management', async ({ page }, info) => {
   await login(page, 'maestro');
   await page.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await page.locator('[name=cosa]').fill('Attività in pattuglia. '.repeat(7));
+  await expect(page.getByText('Più lungo di 130 caratteri')).toBeVisible();
   await page.locator('[name=cosa]').fill('Attività in pattuglia. '.repeat(4));
+  await expect(page.getByText('Più lungo di 130 caratteri')).toHaveCount(0);
   await page.locator('[name=output]').fill('Materiali e nuove tecniche da portare al campo.');
   await page.locator('[name=titolo]').fill('Esploriamo');
   await page.getByText('Una prova di natura').click();
