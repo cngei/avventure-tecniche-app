@@ -136,6 +136,17 @@ export const versioniModuli = table(
   },
   (t) => [primaryKey({ columns: [t.corso, t.modulo] })],
 );
+// Ricevute degli invii già eseguiti: ripetere un invio rimasto senza risposta non crea doppioni.
+export const invii = table(
+  'invii',
+  {
+    user_id: uuid().notNull(),
+    codice: uuid().notNull(),
+    impronta: text().notNull(),
+    quando: now(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.codice] })],
+);
 export const capi = table('capi_corso', {
   id: bigserial({ mode: 'number' }).primaryKey(),
   corso: course(),

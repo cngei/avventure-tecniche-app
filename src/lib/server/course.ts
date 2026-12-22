@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { and, eq, sql, asc } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
@@ -77,7 +76,13 @@ const json = <T>(s: z.ZodType<T>) =>
     })
     .pipe(s);
 
-export async function readCourse(p: Profile, code: string, view: string) {
+// Contenuti e versioni si leggono dalla stessa fotografia: mai un testo vecchio con la versione nuova.
+export const readCourse = (p: Profile, code: string, view: string) =>
+  db.transaction((tx) => leggiCorso(tx, p, code, view), {
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+async function leggiCorso(db: Tx, p: Profile, code: string, view: string) {
   const [c] = await db.select().from(corsi).where(eq(corsi.codice, code));
   if (!c) error(404, 'Corso non trovato');
   const canRead = scope(p, c);
@@ -89,21 +94,25 @@ export async function readCourse(p: Profile, code: string, view: string) {
     view === 'scheda'
       ? await db.select().from(suggerite).where(eq(suggerite.corso, code)).orderBy(suggerite.ordine)
       : [];
-  const [sheet, people, items, agenda, plans, limits, versions] = await Promise.all([
-    db.select({ dati: schede.dati }).from(schede).where(eq(schede.corso, code)),
-    ['capi', 'word'].includes(view)
-      ? db.select().from(capi).where(eq(capi.corso, code)).orderBy(capi.id)
-      : [],
-    ['corso', 'budget', 'word'].includes(view)
-      ? db.select().from(materiali).where(eq(materiali.corso, code)).orderBy(materiali.nome)
-      : [],
-    ['corso', 'word'].includes(view)
-      ? db.select().from(momenti).where(eq(momenti.corso, code)).orderBy(momenti.ordine, momenti.id)
-      : [],
-    ['corso', 'word'].includes(view) ? db.select().from(quadro).where(eq(quadro.corso, code)) : [],
-    ['budget', 'word'].includes(view) ? db.select().from(budget).where(eq(budget.corso, code)) : [],
-    canRead ? db.select().from(versioniModuli).where(eq(versioniModuli.corso, code)) : [],
-  ]);
+  const sheet = await db.select({ dati: schede.dati }).from(schede).where(eq(schede.corso, code));
+  const people = ['capi', 'word'].includes(view)
+    ? await db.select().from(capi).where(eq(capi.corso, code)).orderBy(capi.id)
+    : [];
+  const items = ['corso', 'budget', 'word'].includes(view)
+    ? await db.select().from(materiali).where(eq(materiali.corso, code)).orderBy(materiali.nome)
+    : [];
+  const agenda = ['corso', 'word'].includes(view)
+    ? await db.select().from(momenti).where(eq(momenti.corso, code)).orderBy(momenti.ordine, momenti.id)
+    : [];
+  const plans = ['corso', 'word'].includes(view)
+    ? await db.select().from(quadro).where(eq(quadro.corso, code))
+    : [];
+  const limits = ['budget', 'word'].includes(view)
+    ? await db.select().from(budget).where(eq(budget.corso, code))
+    : [];
+  const versions = canRead
+    ? await db.select().from(versioniModuli).where(eq(versioniModuli.corso, code))
+    : [];
   return {
     c: canRead ? c : { ...c, ragazzi_iscritti: null, principale_candidate: null },
     rows,
@@ -131,14 +140,25 @@ export async function readCourse(p: Profile, code: string, view: string) {
 // già bloccata, quindi due salvataggi non si incrociano.
 async function claimVersion(tx: Tx, code: string, action: string, id: string, f: FormData) {
   const modulo = ['sheet', 'plan'].includes(action) ? action : action + ':' + id;
-  const bases = z.array(z.string().max(64)).max(12).parse(f.getAll('versione_base'));
   const [current] = await tx
     .select()
     .from(versioniModuli)
     .where(and(eq(versioniModuli.corso, code), eq(versioniModuli.modulo, modulo)));
-  if (bases.length && !bases.includes('*') && !bases.includes(current?.versione ?? ''))
-    error(412, 'Modificato in un’altra finestra');
-  const versione = f.has('versione_nuova') ? uuid.parse(f.get('versione_nuova')) : randomUUID();
+  const ora = current?.versione ?? '';
+  // Una finestra aperta da prima di questo controllo non dichiara nulla: può salvare solo
+  // finché quella parte non è passata per una finestra aggiornata.
+  const dichiara = f.has('versione_nuova');
+  if (!dichiara && ora && !ora.startsWith('prima:'))
+    error(409, 'L’app è stata aggiornata: copia il tuo testo e ricarica la pagina.');
+  const versione = dichiara
+    ? z
+        .string()
+        .regex(/^[0-9a-f-]{36}:\d{1,6}$/)
+        .parse(f.get('versione_nuova'))
+    : 'prima:' + Date.now();
+  const nostra = ora.split(':')[0] === versione.split(':')[0];
+  if (dichiara && ora !== f.get('versione_base') && !nostra)
+    error(412, { message: 'Modificato in un’altra finestra', versione: ora });
   await tx
     .insert(versioniModuli)
     .values({ corso: code, modulo, versione })
@@ -147,7 +167,7 @@ async function claimVersion(tx: Tx, code: string, action: string, id: string, f:
       set: { versione },
     });
 }
-const gone = () => error(409, 'Questa voce è stata eliminata in un’altra finestra. Ricarica la pagina.');
+const gone = () => error(410, 'Questa voce è stata eliminata in un’altra finestra.');
 
 async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: FormData) {
   const code = c.codice;
