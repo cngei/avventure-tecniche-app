@@ -21,6 +21,7 @@ describe('numeri del campo', () => {
       pattuglie_at_giorno: 320.6,
       pattuglie_ambito_giorno: 106.9,
       reparti_eq_at_giorno: 81.4,
+      reparti_eq_ambito_giorno: 27.1,
       adulti_min_giorno: 272,
       cr_disponibili_turno: 294,
     });
@@ -37,6 +38,8 @@ describe('numeri del campo', () => {
     });
     expect(d.ragazzi_totali).toBe(4070);
     expect(d.ragazzi_at_giorno).toBe(2035);
+    expect(d.reparti_eq_at_giorno).toBe(85.8);
+    expect(d.reparti_eq_ambito_giorno).toBe(28.6);
     expect(d.adulti_min_giorno).toBe(291);
     expect(d.cr_disponibili_turno).toBe(320);
   });

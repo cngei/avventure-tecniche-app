@@ -17,7 +17,8 @@ export function derive(v: Record<InputKey, number>, contesti = 3) {
     perPattuglia = v.esploratori / v.pattuglie,
     pattuglie = ragazzi / perPattuglia,
     ragazziGiorno = ragazzi / v.turni,
-    pattuglieGiorno = pattuglie / v.turni;
+    pattuglieGiorno = pattuglie / v.turni,
+    repartiGiorno = pattuglieGiorno / (v.pattuglie / v.reparti);
   return {
     ragazzi_totali: Math.round(ragazzi),
     pattuglie_totali: r1(pattuglie),
@@ -25,7 +26,8 @@ export function derive(v: Record<InputKey, number>, contesti = 3) {
     ragazzi_ambito_giorno: Math.round(ragazziGiorno / contesti),
     pattuglie_at_giorno: r1(pattuglieGiorno),
     pattuglie_ambito_giorno: r1(pattuglieGiorno / contesti),
-    reparti_eq_at_giorno: r1(pattuglieGiorno / (v.pattuglie / v.reparti)),
+    reparti_eq_at_giorno: r1(repartiGiorno),
+    reparti_eq_ambito_giorno: r1(repartiGiorno / contesti),
     adulti_min_giorno: Math.ceil(ragazziGiorno / v.rapporto_adulti),
     cr_disponibili_turno: Math.round(v.capi_reparto / v.turni),
   };

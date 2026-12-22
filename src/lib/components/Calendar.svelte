@@ -72,6 +72,8 @@
 {:else}
   <h1 class="display h1">I numeri del campo</h1>
   <NumeriAdmin {a} />
+  {@const fig = (k: string) =>
+    (a.figures.find((f) => f.chiave === k)?.valore ?? 0).toLocaleString('it-IT')}
   <div class="grid3">
     {#each [...new Set(a.arc.map((c) => c.ambito))] as area}
       {@const group = a.arc.filter((c) => c.ambito === area)}
@@ -80,6 +82,11 @@
         <b>
           {Math.round(group.reduce((n, c) => n + c.ragazzi_per_istanza * c.istanze, 0))} ragazzi al giorno
         </b>
+        <p class="note">
+          Capienza delle istanze. Domanda attesa: {fig('ragazzi_ambito_giorno')} ragazzi, {fig(
+            'pattuglie_ambito_giorno',
+          )} pattuglie, {fig('reparti_eq_ambito_giorno')} reparti.
+        </p>
         <p>
           {group.length} corsi · {group.reduce((n, c) => n + c.istanze, 0)} istanze · {group.reduce(
             (n, c) => n + (c.capi_corso ?? c.istanze * 2),
