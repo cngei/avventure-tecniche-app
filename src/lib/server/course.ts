@@ -7,6 +7,7 @@ import {
   type Course,
   type Delivery,
   labels,
+  ZAINO_MAX,
   states,
   scope,
   type Abstract,
@@ -162,7 +163,7 @@ async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: For
       cosa: text,
       output: text,
       capacita: text,
-      portate: text.default(''),
+      portate: text.max(ZAINO_MAX).default(''),
       prova_note: text,
       fisico: z.enum(['', 'Basso', 'Medio', 'Alto']),
     })
