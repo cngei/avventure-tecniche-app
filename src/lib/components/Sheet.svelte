@@ -208,7 +208,7 @@
       />
     </label>
     {@render help(
-      'Solo oggetti specifici di questo corso, in 80 caratteri: al massimo 3, per pattuglia e non a testa. Borraccia, cappellino e tutto ciò che serve in ogni corso non vanno qui: nascondono l’unica cosa che conta. Cose che una pattuglia ha già o può farsi prestare, niente acquisti. Scrivi il minimo che basta, perché è un requisito: senza, la pattuglia non può partecipare, e tocca al Capo Reparto aiutarla a trovarlo o a farselo prestare. I telefoni sono ammessi, se servono per l’attività. Se non serve niente, scrivi «Niente». Dopo l’Ok all’abstract si può togliere qualcosa (scrivi ai Responsabili di Area), mai aggiungere: quello che serve in più lo fornisce il corso.',
+      'Solo oggetti specifici di questo corso, in 80 caratteri: al massimo 3, per pattuglia e non a testa. Borraccia, cappellino e tutto ciò che serve in ogni corso non vanno qui: nascondono l’unica cosa che conta. Cose che una pattuglia ha già o può farsi prestare, niente acquisti. Scrivi il minimo che basta, perché è un requisito: senza, la pattuglia non può partecipare, e tocca al Capo Reparto aiutarla a trovarlo o a farselo prestare. I telefoni sono ammessi, se servono per l’attività. Se non serve niente, scrivi «Niente». Pensaci bene prima di consegnare: dopo l’Ok puoi togliere un oggetto dall’elenco, ma non aggiungerne. Se più avanti ti serve altro, lo procura il corso con il suo budget.',
       'per Videomaking: «Macchina fotografica o telefono che fa video, caricatore, memoria libera».',
     )}
     <h3>8 · Etichette · da una a tre, la prima è la principale</h3>
