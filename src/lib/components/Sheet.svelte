@@ -1,7 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { enhance } from '$app/forms';
-  import { editor } from '../forms';
+  import { editor, invio } from '../forms';
   import { labels, checks, COSA_CONSIGLIATI, ZAINO_MAX, type Abstract } from '../domain';
   import { esempiLivello, esempiGenerici } from '../livelli';
   import Spunti from './Spunti.svelte';
@@ -67,7 +66,7 @@
   <form
     class="panel form"
     method="post"
-    use:enhance={({ cancel, formElement }) => {
+    use:invio={({ cancel, formElement }) => {
       if (document.querySelector('form[data-unsaved],form[aria-busy]')) {
         cancel();
         formElement.querySelector('output')!.textContent = 'Attendi il salvataggio prima di confermare.';
@@ -89,7 +88,7 @@
 {#if r.editable}
   <details class="panel">
     <summary>Non mi riconosco in questa specialità</summary>
-    <form method="post" class="form" use:enhance>
+    <form method="post" class="form" use:invio>
       <input
         type="hidden"
         name="testo"
@@ -103,7 +102,15 @@
     </form>
   </details>
 {/if}
-<form method="post" class="panel form" use:editor={r.editable}>
+<form
+  method="post"
+  class="panel form"
+  use:editor={{
+    auto: r.editable,
+    base: r.versions['sheet'],
+    bozza: r.editable ? c.codice + ':sheet' : undefined,
+  }}
+>
   <input type="hidden" name="action" value="sheet" /><input
     type="hidden"
     name="corso"

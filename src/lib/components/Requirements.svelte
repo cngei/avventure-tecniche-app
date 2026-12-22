@@ -34,7 +34,15 @@
     {#each INFO[key][1] as paragraph}<p>{paragraphOf(paragraph)}</p>{/each}
   </details>
 {/snippet}
-<form method="post" use:editor={r.editable} class="form">
+<form
+  method="post"
+  use:editor={{
+    auto: r.editable,
+    base: r.versions['plan'],
+    bozza: r.editable ? r.c.codice + ':plan' : undefined,
+  }}
+  class="form"
+>
   <input type="hidden" name="action" value="plan" /><input
     type="hidden"
     name="corso"

@@ -1,16 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { editor } from '../forms';
+  import { editor, invio } from '../forms';
   import type { Moment } from '../domain';
   import { clock } from '../domain';
-  import { enhance } from '$app/forms';
   let {
     m,
+    base,
     editable,
     first,
     last,
     start,
-  }: { m: Moment; editable: boolean; first: boolean; last: boolean; start: number } = $props();
+  }: { m: Moment; base?: string; editable: boolean; first: boolean; last: boolean; start: number } =
+    $props();
   let steps = $state(
     untrack(() =>
       m.scaletta.map((s) => ({
@@ -28,7 +29,7 @@
 </script>
 
 <div class="moment">
-  {#if editable}<form class="quick" method="post" use:editor={false}>
+  {#if editable}<form class="quick" method="post" use:editor={{ auto: false }}>
       <input type="hidden" name="corso" value={m.corso} /><input
         type="hidden"
         name="id"
@@ -39,7 +40,7 @@
     </form>{/if}
   <details class="panel">
     <summary>{clock(start)} · {m.titolo} · {m.durata_min} min</summary>
-    {#if editable}<form class="row" method="post" use:enhance>
+    {#if editable}<form class="row" method="post" use:invio>
         <input type="hidden" name="corso" value={m.corso} /><input
           type="hidden"
           name="id"
@@ -48,7 +49,14 @@
         <button class="btn alt sm" name="action" value="up" disabled={first}>↑ Anticipa</button>
         <button class="btn alt sm" name="action" value="down" disabled={last}>↓ Posticipa</button>
       </form>{/if}
-    <form method="post" use:editor>
+    <form
+      method="post"
+      use:editor={{
+        auto: editable,
+        base,
+        bozza: editable ? m.corso + ':moment:' + m.id : undefined,
+      }}
+    >
       <input type="hidden" name="corso" value={m.corso} /><input type="hidden" name="id" value={m.id} />
       <input type="hidden" name="action" value="moment" />
       <input type="hidden" name="scaletta" value={JSON.stringify(steps)} />

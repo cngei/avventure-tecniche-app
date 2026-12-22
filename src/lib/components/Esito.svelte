@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { invio } from '../forms';
   import type { Delivery } from '../domain';
   let { d, ruolo }: { d: Delivery; ruolo: string | null } = $props();
 </script>
 
 {#if ruolo !== 'settore' && ruolo !== 'maestro' && d.stato !== 'revisione'}
-  <form method="post" class="row" use:enhance>
+  <form method="post" class="row" use:invio>
     <input type="hidden" name="action" value="review" />
     <input type="hidden" name="corso" value={d.corso} />
     <input type="hidden" name="id" value={d.id} />

@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Dashboard } from '../server/dashboard';
-  import { enhance } from '$app/forms';
-  import { editor } from '../forms';
+  import { editor, invio } from '../forms';
   import { states, cost, euro, nextStage, missing, delivered, dateLabel, stages } from '../domain';
   import Sheet from './Sheet.svelte';
   import Esito from './Esito.svelte';
@@ -96,7 +95,15 @@
       {#if a.p.ruolo === 'admin'}<a href="/?v=istanze">Gestisci istanze e iscritti →</a>{/if}
     </div>
     {#each [...r.people, ...(r.editable ? [null] : [])] as person (person?.id ?? 'new')}
-      <form method="post" class="panel" use:editor={!!person}>
+      <form
+        method="post"
+        class="panel"
+        use:editor={{
+          auto: !!person && r.editable,
+          base: r.versions['staff:' + person?.id],
+          segue: true,
+        }}
+      >
         <input type="hidden" name="corso" value={c.codice} /><input
           type="hidden"
           name="id"
@@ -168,7 +175,7 @@
       <form
         class="panel form"
         method="post"
-        use:enhance={({ cancel, formElement }) => {
+        use:invio={({ cancel, formElement }) => {
           if (document.querySelector('form[data-unsaved],form[aria-busy]')) {
             cancel();
             formElement.querySelector('output')!.textContent =

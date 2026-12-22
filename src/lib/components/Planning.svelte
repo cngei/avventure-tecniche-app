@@ -1,7 +1,6 @@
 <script lang="ts">
   import Requirements from './Requirements.svelte';
-  import { enhance } from '$app/forms';
-  import { editor } from '../forms';
+  import { editor, invio } from '../forms';
   import { timeline, timetable, clock, dayBounds, cost, euro } from '../domain';
   import type { Dashboard } from '../server/dashboard';
   import Moment from './Moment.svelte';
@@ -89,6 +88,7 @@
   {#each rows as m, i (m.id)}
     <Moment
       {m}
+      base={r.versions['moment:' + m.id]}
       first={!i}
       last={i === rows.length - 1}
       editable={r.editable}
@@ -96,7 +96,7 @@
     />
   {/each}
   {#if r.editable}
-    <form method="post" use:enhance>
+    <form method="post" use:invio>
       <input type="hidden" name="corso" value={c.codice} /><input
         type="hidden"
         name="blocco"
@@ -119,7 +119,11 @@
 </p>
 {#if !r.items.length}<p class="note">Nessun materiale: se non serve niente, va bene così.</p>{/if}
 {#each [...r.items, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}
-  <form method="post" use:editor={!!m} class="panel">
+  <form
+    method="post"
+    use:editor={{ auto: !!m && r.editable, base: r.versions['material:' + m?.id], segue: true }}
+    class="panel"
+  >
     <input type="hidden" name="corso" value={c.codice} /><input
       type="hidden"
       name="id"

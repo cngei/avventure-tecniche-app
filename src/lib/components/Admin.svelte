@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { invio } from '../forms';
   import type { Dashboard } from '../server/dashboard';
   import Reviews from './Reviews.svelte';
   import Instances from './Instances.svelte';
@@ -16,7 +16,11 @@
     {#each a.people.filter((p) => p.approvato === ok) as p (p.user_id)}
       <article class="panel form">
         <div>
-          <b>{[properCase(p.nome) + ' ' + properCase(p.cognome), properCase(p.sezione)].filter(Boolean).join(' · ')}</b>
+          <b>
+            {[properCase(p.nome) + ' ' + properCase(p.cognome), properCase(p.sezione)]
+              .filter(Boolean)
+              .join(' · ')}
+          </b>
           <p class="note">{p.email} · {p.telefono ?? ''}</p>
           <span class="kicker">
             {p.ruolo === 'admin'
@@ -35,7 +39,7 @@
           </span>
         </div>
         {#if a.p.ruolo === 'admin' && (p.ruolo || p.approvato)}
-          <form method="post" class="row" use:enhance>
+          <form method="post" class="row" use:invio>
             <input type="hidden" name="id" value={p.user_id} /><input
               type="hidden"
               name="action"
@@ -53,7 +57,7 @@
           </form>
         {/if}
         {#if a.p.ruolo === 'admin' && p.user_id !== a.p.user_id && p.ruolo !== 'admin'}
-          <form method="post" class="row" use:enhance>
+          <form method="post" class="row" use:invio>
             <input type="hidden" name="id" value={p.user_id} /><input
               type="hidden"
               name="action"

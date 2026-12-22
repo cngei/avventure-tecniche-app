@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { invio } from '../forms';
   import type { Dashboard } from '../server/dashboard';
   import { norm, properCase, roleLabel } from '../domain';
   import Contacts from './Contacts.svelte';
@@ -20,11 +20,11 @@
   <p>{a.p.email} · Account CNGEI</p>
   <details class="panel">
     <summary>I miei contatti</summary>
-    <form class="form" method="post" use:enhance>
+    <form class="form" method="post" use:invio>
       <Contacts p={a.p} /><button class="btn" name="action" value="profile">Aggiorna</button>
     </form>
   </details>
-  <form class="panel form" method="post" use:enhance enctype="multipart/form-data">
+  <form class="panel form" method="post" use:invio enctype="multipart/form-data">
     <input type="hidden" name="action" value="bio" />
 
     <label>

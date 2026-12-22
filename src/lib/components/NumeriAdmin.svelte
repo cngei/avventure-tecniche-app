@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { invio } from '../forms';
   import type { Dashboard } from '../server/dashboard';
   import { INPUTS, RULES, derive, type InputKey } from '../numeri';
   let { a }: { a: Dashboard } = $props();
@@ -41,7 +41,7 @@
     <form
       method="post"
       class="form"
-      use:enhance={() =>
+      use:invio={() =>
         async ({ update, result }) => {
           await update({ reset: false });
           if (result.type === 'success') draft = {};
