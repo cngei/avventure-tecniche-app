@@ -51,7 +51,7 @@
     leggi: () => $state.snapshot(v),
     scrivi: (x) => (v = x),
     nome: 'La scheda',
-    bozza: r.editable ? r.c.codice + ':plan' : undefined,
+    bozza: r.c.codice + ':plan',
   }}
   class="form"
 >

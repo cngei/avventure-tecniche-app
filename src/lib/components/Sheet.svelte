@@ -136,7 +136,7 @@
     leggi,
     scrivi,
     nome: 'L’abstract',
-    bozza: r.editable ? c.codice + ':sheet' : undefined,
+    bozza: c.codice + ':sheet',
   }}
 >
   <input type="hidden" name="action" value="sheet" /><input

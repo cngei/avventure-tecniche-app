@@ -14,6 +14,26 @@
     begin = $bindable(),
   }: { a: Dashboard; r: NonNullable<Dashboard['course']>; begin: string } = $props();
   let c = $derived(r.c);
+  // Rinominando un materiale l'ordine alfabetico cambia: spostarlo sotto le mani di chi scrive gli
+  // toglierebbe il cursore. Ognuno resta dov'è finché la pagina è aperta, i nuovi vanno in fondo.
+  const posti = new Map<string, number>();
+  const materiali = $derived.by(() => {
+    for (const m of r.items) if (!posti.has(m.id)) posti.set(m.id, posti.size);
+    return [...r.items].sort((x, y) => posti.get(x.id)! - posti.get(y.id)!);
+  });
+  // Allo stesso modo un momento passa nell'altro blocco solo quando si smette di scriverci.
+  let giro = $state(0);
+  const mostrati = new Map<string, string>();
+  const blocchi = $derived.by(() => {
+    void giro;
+    for (const m of r.agenda) {
+      const box = mostrati.has(m.id) ? document.getElementById('momento-' + m.id) : null;
+      const inUso =
+        box?.contains(document.activeElement) || box?.querySelector('[data-unsaved],[aria-busy]');
+      if (!inUso) mostrati.set(m.id, m.blocco);
+    }
+    return new Map(mostrati);
+  });
   // Un momento eliminato altrove non ha più un modulo dove rimettere ciò che era rimasto scritto.
   onMount(() => {
     if (!r.editable) return;
@@ -114,13 +134,14 @@
   <a href="/?v=spunti" target="_blank" rel="noreferrer">Spunti per le attività ↗</a>
 </section>
 {#each ['mattino', 'pomeriggio'] as block}
-  {@const rows = r.agenda.filter((m) => m.blocco === block)}
+  {@const rows = r.agenda.filter((m) => blocchi.get(m.id) === block)}
   <h2 class="h2">
     {block === 'mattino' ? 'Mattino' : 'Pomeriggio'} · {rows.reduce((n, x) => n + x.durata_min, 0)} min
   </h2>
   {#each rows as m, i (m.id)}
     <Moment
       {m}
+      uscito={() => giro++}
       base={r.versions['moment:' + m.id]}
       first={!i}
       last={i === rows.length - 1}
@@ -151,7 +172,7 @@
   dall’elenco, ma non aggiungerne: se ti serve altro, lo procura il corso con il suo budget.
 </p>
 {#if !r.items.length}<p class="note">Nessun materiale: se non serve niente, va bene così.</p>{/if}
-{#each [...r.items, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}
+{#each [...materiali, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}
   <Materiale {m} {r} />
 {/each}
 <section class="panel scroll">

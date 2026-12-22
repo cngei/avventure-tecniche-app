@@ -27,7 +27,7 @@
     leggi: () => $state.snapshot(v),
     scrivi: (x) => (v = x),
     nome: m ? 'Il materiale «' + m.nome + '»' : 'Il materiale nuovo',
-    bozza: m && r.editable ? r.c.codice + ':material:' + m.id : undefined,
+    bozza: m ? r.c.codice + ':material:' + m.id : undefined,
   }}
 >
   <input type="hidden" name="corso" value={r.c.codice} /><input

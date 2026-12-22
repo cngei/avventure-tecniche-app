@@ -6,12 +6,20 @@
   let {
     m,
     base,
+    uscito,
     editable,
     first,
     last,
     start,
-  }: { m: Moment; base?: string; editable: boolean; first: boolean; last: boolean; start: number } =
-    $props();
+  }: {
+    m: Moment;
+    base?: string;
+    uscito: () => void;
+    editable: boolean;
+    first: boolean;
+    last: boolean;
+    start: number;
+  } = $props();
   const server = () => ({
     blocco: m.blocco,
     titolo: m.titolo,
@@ -35,7 +43,7 @@
   }
 </script>
 
-<div class="moment">
+<div class="moment" id={'momento-' + m.id} onfocusout={() => setTimeout(uscito)}>
   {#if editable}<form
       class="quick"
       method="post"
@@ -71,7 +79,7 @@
         leggi: () => $state.snapshot(v),
         scrivi: (x) => (v = x),
         nome: 'Il momento «' + m.titolo + '»',
-        bozza: editable ? m.corso + ':moment:' + m.id : undefined,
+        bozza: m.corso + ':moment:' + m.id,
       }}
     >
       <input type="hidden" name="corso" value={m.corso} /><input type="hidden" name="id" value={m.id} />
