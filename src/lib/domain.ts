@@ -18,6 +18,7 @@ export type Abstract = Partial<{
   fisico: string;
   etichette: string[];
   capacita: string;
+  portate: string;
   prova_n: number | null;
   domande_livello: string[];
   specialita_collegate: string[];
@@ -53,10 +54,14 @@ export function checks(d: Abstract, advisory = true) {
     'Prova di PO': [1, 2, 3].includes(Number(d.prova_n)) && len(d.prova) >= 15,
     Impegno: !!d.fisico,
     Etichette: !!d.etichette?.length,
-    'Cosa vi serve per partire': len(d.capacita) >= (advisory ? 3 : 1),
+    'Cosa dovete già saper fare': len(d.capacita) >= (advisory ? 3 : 1),
+    'Cosa portate voi': len(d.portate) >= (advisory ? 3 : 1),
     'Tre domande del livello': [0, 1, 2].every((i) => len(d.domande_livello?.[i]) >= 8),
   };
 }
+// Chi risponde dei materiali portati dalle pattuglie: stessa frase in tutta l’app.
+export const RISPONDE =
+  'Se qualcosa che portano le pattuglie si rompe, si perde o viene rubato, ne risponde l’organizzazione.';
 export function scope(
   p: Pick<Profile, 'approvato' | 'ruolo' | 'corso' | 'ambito' | 'revocato'>,
   c: Pick<Course, 'codice' | 'ambito'>,
@@ -160,7 +165,9 @@ export function timetable(rows: Moment[], ambito: string, begin = '') {
       day.end - 10,
       day.end,
       'Quadrato di chiusura' +
-        (ambito === 'Avamposto' ? ' · fine vincolante, non si sfora: serve per spostarsi verso l’Agorà' : ''),
+        (ambito === 'Avamposto'
+          ? ' · fine vincolante, non si sfora: serve per spostarsi verso l’Agorà'
+          : ''),
     ),
   ].sort((a, b) => a.start - b.start);
 }
@@ -266,7 +273,9 @@ export function properCase(value?: string | null) {
   const t = (value ?? '').trim();
   if (!t) return '';
   if (t !== t.toUpperCase() && t !== t.toLowerCase()) return t;
-  return t.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+  return t
+    .toLowerCase()
+    .replace(/(^|[\s'’-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 }
 
 // Il ruolo come lo leggono le persone: «ambito» è il nome interno del Responsabile di Contesto.
