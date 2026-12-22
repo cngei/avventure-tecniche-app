@@ -156,7 +156,11 @@ async function claimVersion(tx: Tx, code: string, action: string, id: string, f:
         .regex(/^[0-9a-f-]{36}:\d{1,6}$/)
         .parse(f.get('versione_nuova'))
     : 'prima:' + Date.now();
-  const nostra = ora.split(':')[0] === versione.split(':')[0];
+  const [ramo, colpo] = ora.split(':');
+  const [serie, questo] = versione.split(':');
+  const nostra = ramo === serie;
+  // Un invio rimasto in viaggio non passa sopra a quello dopo, già salvato.
+  if (nostra && Number(questo) <= Number(colpo)) error(409, 'Invio superato da uno più recente.');
   if (dichiara && ora !== f.get('versione_base') && !nostra)
     error(412, { message: 'Modificato in un’altra finestra', versione: ora });
   await tx
