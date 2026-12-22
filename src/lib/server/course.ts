@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq, sql, asc } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
@@ -17,6 +18,7 @@ import {
   corsi,
   schede,
   versioni,
+  versioniModuli,
   materiali,
   momenti,
   capi,
@@ -87,7 +89,7 @@ export async function readCourse(p: Profile, code: string, view: string) {
     view === 'scheda'
       ? await db.select().from(suggerite).where(eq(suggerite.corso, code)).orderBy(suggerite.ordine)
       : [];
-  const [sheet, people, items, agenda, plans, limits] = await Promise.all([
+  const [sheet, people, items, agenda, plans, limits, versions] = await Promise.all([
     db.select({ dati: schede.dati }).from(schede).where(eq(schede.corso, code)),
     ['capi', 'word'].includes(view)
       ? db.select().from(capi).where(eq(capi.corso, code)).orderBy(capi.id)
@@ -100,6 +102,7 @@ export async function readCourse(p: Profile, code: string, view: string) {
       : [],
     ['corso', 'word'].includes(view) ? db.select().from(quadro).where(eq(quadro.corso, code)) : [],
     ['budget', 'word'].includes(view) ? db.select().from(budget).where(eq(budget.corso, code)) : [],
+    canRead ? db.select().from(versioniModuli).where(eq(versioniModuli.corso, code)) : [],
   ]);
   return {
     c: canRead ? c : { ...c, ragazzi_iscritti: null, principale_candidate: null },
@@ -116,8 +119,35 @@ export async function readCourse(p: Profile, code: string, view: string) {
     agenda,
     plan: plans.at(0),
     limit: limits.at(0),
+    versions: Object.fromEntries(versions.map((v) => [v.modulo, v.versione])) as Record<
+      string,
+      string | undefined
+    >,
   };
 }
+
+// I moduli che si salvano da soli dichiarano da quale versione sono partiti. Se intanto il
+// contenuto è cambiato altrove si rifiuta (412), e sceglie chi scrive. La riga del corso è
+// già bloccata, quindi due salvataggi non si incrociano.
+async function claimVersion(tx: Tx, code: string, action: string, id: string, f: FormData) {
+  const modulo = ['sheet', 'plan'].includes(action) ? action : action + ':' + id;
+  const bases = z.array(z.string().max(64)).max(12).parse(f.getAll('versione_base'));
+  const [current] = await tx
+    .select()
+    .from(versioniModuli)
+    .where(and(eq(versioniModuli.corso, code), eq(versioniModuli.modulo, modulo)));
+  if (bases.length && !bases.includes('*') && !bases.includes(current?.versione ?? ''))
+    error(412, 'Modificato in un’altra finestra');
+  const versione = f.has('versione_nuova') ? uuid.parse(f.get('versione_nuova')) : randomUUID();
+  await tx
+    .insert(versioniModuli)
+    .values({ corso: code, modulo, versione })
+    .onConflictDoUpdate({
+      target: [versioniModuli.corso, versioniModuli.modulo],
+      set: { versione },
+    });
+}
+const gone = () => error(409, 'Questa voce è stata eliminata in un’altra finestra. Ricarica la pagina.');
 
 async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: FormData) {
   const code = c.codice;
@@ -229,6 +259,8 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
   const values = Object.fromEntries(f);
   const updated = { aggiornato_il: new Date().toISOString() };
   const id = f.get('id');
+  if (['sheet', 'plan'].includes(action) || (id && ['moment', 'material', 'staff'].includes(action)))
+    await claimVersion(tx, code, action, String(id), f);
   switch (action) {
     case 'deliver':
       return submit(
@@ -262,12 +294,13 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
           note: text,
         })
         .parse(values);
-      if (where)
-        await tx
+      if (where) {
+        const { rowCount } = await tx
           .update(capi)
           .set({ ...data, ...updated })
           .where(where);
-      else await tx.insert(capi).values({ ...data, corso: code });
+        if (!rowCount) gone();
+      } else await tx.insert(capi).values({ ...data, corso: code });
       return;
     }
     case 'material':
@@ -296,8 +329,10 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
         monouso: natura === 'monouso',
         di_recupero: natura === 'di_recupero',
       };
-      if (where) await tx.update(materiali).set(row).where(where);
-      else await tx.insert(materiali).values({ ...row, corso: code });
+      if (where) {
+        const { rowCount } = await tx.update(materiali).set(row).where(where);
+        if (!rowCount) gone();
+      } else await tx.insert(materiali).values({ ...row, corso: code });
       return;
     }
     case 'plan': {
@@ -348,7 +383,7 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
           .parse(values);
         const sum = data.scaletta.reduce((n, r) => n + r.dur, 0);
         if (sum > 1440) error(400, 'Durata eccessiva');
-        await tx
+        const { rowCount } = await tx
           .update(momenti)
           .set({
             ...data,
@@ -358,6 +393,7 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
             aggiornato_da: p.user_id,
           })
           .where(where);
+        if (!rowCount) gone();
         return;
       }
       const all = await tx

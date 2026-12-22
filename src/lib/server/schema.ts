@@ -126,6 +126,16 @@ export const versioni = table('schede_versioni', {
   creata_il: now(),
   autore: text(),
 });
+// Versione corrente di ogni modulo che si salva da solo: serve ad accorgersi di due finestre aperte.
+export const versioniModuli = table(
+  'versioni_moduli',
+  {
+    corso: course().notNull(),
+    modulo: text().notNull(),
+    versione: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.corso, t.modulo] })],
+);
 export const capi = table('capi_corso', {
   id: bigserial({ mode: 'number' }).primaryKey(),
   corso: course(),
