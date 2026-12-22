@@ -99,6 +99,13 @@
       "when": 1797716400000,
       "tag": "0013_numeri_storico",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797802800000,
+      "tag": "0014_numeri_nei_testi",
+      "breakpoints": true
     }
   ]
 }
