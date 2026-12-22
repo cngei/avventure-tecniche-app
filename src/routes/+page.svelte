@@ -131,7 +131,7 @@
           {#if pending.p.telefono}<p class="note">
               Richiesta inviata. Attendi l’assegnazione del ruolo oppure scegli un corso libero.
             </p>{/if}
-          <form method="post" class="form" use:invio>
+          <form method="post" class="form" use:invio data-tieni>
             <Contacts p={pending.p} />
             <label>
               Il tuo corso<select name="assignment">
