@@ -127,6 +127,13 @@
       "when": 1797937200000,
       "tag": "0017_regola_zaino",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797951600000,
+      "tag": "0018_date_plenaria",
+      "breakpoints": true
     }
   ]
 }
