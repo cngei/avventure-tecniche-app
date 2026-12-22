@@ -2,7 +2,7 @@ export const islands = [
   {
     k: 'Erranti',
     pre: 'ER',
-    col: 'var(--green)',
+    col: 'var(--erranti)',
     cx: 235,
     cy: 300,
     zx: 29.4,
@@ -22,7 +22,7 @@ export const islands = [
   {
     k: 'Avamposto',
     pre: 'AV',
-    col: 'var(--ochre)',
+    col: 'var(--avamposto)',
     cx: 585,
     cy: 165,
     zx: 73.1,
@@ -42,7 +42,7 @@ export const islands = [
   {
     k: 'Crocevia',
     pre: 'CR',
-    col: 'var(--warning)',
+    col: 'var(--crocevia)',
     cx: 580,
     cy: 395,
     zx: 72.5,
