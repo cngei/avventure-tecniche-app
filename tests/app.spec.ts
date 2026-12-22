@@ -111,6 +111,7 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
   await page.locator('[name=fisico]').selectOption('Medio');
   await page.getByRole('button', { name: 'acqua', exact: true }).click();
   await page.locator('[name=capacita]').fill('Niente');
+  await page.locator('[name=portate]').fill('Una macchina fotografica');
   for (let i = 0; i < 3; i++)
     await page
       .locator('[name=domanda]')
@@ -203,7 +204,7 @@ async function postCourse(page: Page, form: Record<string, string>) {
   });
 }
 test('review, resubmission, approval and restricted reopening', async ({ page }) => {
-  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","etichette":["acqua"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
+  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","portate":"Un apparecchio che fa video\\nSe non lo avete, ditelo al CR","etichette":["acqua"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
  insert into consegne(corso,tipo) values('ER1','abstract') on conflict(corso,tipo) do update set stato='consegnata',giri=1`);
   const {
     rows: [delivery],
@@ -289,7 +290,9 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.getByLabel('Lo portano i ragazzi').last().check();
   await page.getByText('+ Aggiungi materiale').click();
   await expect(page.locator('table')).toContainText('Zaino · da casa');
-  await page.evaluate(() => document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)));
+  await page.evaluate(() =>
+    document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)),
+  );
   await page.getByLabel('Cosa resta in mano').fill('Un ricordo della giornata in pattuglia');
   await page.getByLabel('Collaborazione ·').check();
   await page.getByLabel('Quando decide la pattuglia?').fill('A metà mattina');
@@ -304,7 +307,9 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.getByText('Consegno la Scheda di Corso').click();
   await expect(page.getByText('Consegno la scheda completa')).toBeDisabled();
   await page.reload();
-  await page.evaluate(() => document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)));
+  await page.evaluate(() =>
+    document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)),
+  );
   await expect(page.getByLabel('Esito 2')).toHaveValue('Costruire');
   expect((await postCourse(page, { action: 'deliver', tipo: 'completa' })).status()).toBe(400);
 });
