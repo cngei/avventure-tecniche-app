@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { Dashboard } from '../server/dashboard';
-  import { editor, invio } from '../forms';
-  import { states, cost, euro, nextStage, missing, delivered, dateLabel, stages } from '../domain';
+  import { invio } from '../forms';
+  import { cost, euro, nextStage, missing, delivered, dateLabel, stages } from '../domain';
   import Sheet from './Sheet.svelte';
+  import Capo from './Capo.svelte';
   import Esito from './Esito.svelte';
   import { onMount } from 'svelte';
   import Planning from './Planning.svelte';
@@ -95,53 +96,7 @@
       {#if a.p.ruolo === 'admin'}<a href="/?v=istanze">Gestisci istanze e iscritti →</a>{/if}
     </div>
     {#each [...r.people, ...(r.editable ? [null] : [])] as person (person?.id ?? 'new')}
-      <form
-        method="post"
-        class="panel"
-        use:editor={{
-          auto: !!person && r.editable,
-          base: r.versions['staff:' + person?.id],
-          segue: true,
-        }}
-      >
-        <input type="hidden" name="corso" value={c.codice} /><input
-          type="hidden"
-          name="id"
-          value={person?.id ?? ''}
-        />
-        <fieldset disabled={!r.editable} class="form">
-          <div class="row">
-            <label>Nome e cognome<input name="nome" value={person?.nome ?? ''} /></label>
-            <label>Sezione<input name="sezione" value={person?.sezione ?? ''} /></label>
-            <label>Telefono<input name="telefono" type="tel" value={person?.telefono ?? ''} /></label>
-            <label>Email<input name="email" type="email" value={person?.email ?? ''} /></label>
-          </div>
-          <div class="row">
-            <label>
-              Profilo<select name="profilo">
-                {#each ['', 'Tecnico', 'Educativo', 'Misto'] as v}<option
-                    selected={v === person?.profilo}
-                  >
-                    {v}
-                  </option>{/each}
-              </select>
-            </label>
-            <label>
-              Stato<select name="stato">
-                {#each states as v}<option selected={v === person?.stato}>{v}</option>{/each}
-              </select>
-            </label>
-            <label>Note<input name="note" value={person?.note ?? ''} /></label>
-          </div>
-          <input type="hidden" name="action" value="staff" />
-          <div class="row">
-            <button class="btn sm">{person ? 'Salva' : '+ Aggiungi un Capo Corso'}</button>
-            {#if person}<button class="btn alt sm danger" name="action" value="deleteStaff">
-                Elimina
-              </button>{/if}
-          </div>
-        </fieldset>
-      </form>
+      <Capo {person} {r} />
     {/each}
   {:else if a.view === 'corso'}
     {@const next = nextStage(r.rows)}

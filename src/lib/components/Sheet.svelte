@@ -11,15 +11,39 @@
     principal = $derived(c.specialita[0] ?? '');
   const row = $derived(r.rows.find((x) => x.tipo === 'abstract'));
   const proofList = $derived(a.proofs.filter((x) => x.specialita === principal && x.n >= 1 && x.n <= 3));
-  let d = $state<Abstract>(untrack(() => ({ ...r.sheet })));
-  let n = $state(
-    untrack(() => r.sheet.prova_n ?? (r.sheet.po_spec === principal ? r.sheet.po_n : null) ?? 0),
-  );
-  let tags = $state(untrack(() => [...(r.sheet.etichette ?? [])]));
-  let linked = $state(
-    untrack(() => [...(r.sheet.specialita_collegate ?? [])].filter((x) => r.suggestions.includes(x))),
-  );
-  let questions = $state(untrack(() => [0, 1, 2].map((i) => r.sheet.domande_livello?.[i] ?? '')));
+  const campi = ['titolo', 'cosa', 'output', 'capacita', 'portate', 'prova_note', 'fisico'] as const;
+  const server = () => ({
+    d: Object.fromEntries(campi.map((k) => [k, r.sheet[k] ?? ''])) as Record<
+      (typeof campi)[number],
+      string
+    >,
+    n: r.sheet.prova_n ?? (r.sheet.po_spec === principal ? r.sheet.po_n : null) ?? 0,
+    tags: [...(r.sheet.etichette ?? [])] as string[],
+    linked: [...(r.sheet.specialita_collegate ?? [])].filter((x) => r.suggestions.includes(x)),
+    questions: [0, 1, 2].map((i) => r.sheet.domande_livello?.[i] ?? ''),
+  });
+  // I campi appartengono a chi scrive: dal server arrivano solo passando da scrivi().
+  const inizio = untrack(server);
+  let d = $state<Abstract>({ ...untrack(() => r.sheet), ...inizio.d });
+  let n = $state(inizio.n);
+  let tags = $state(inizio.tags);
+  let linked = $state(inizio.linked);
+  let questions = $state(inizio.questions);
+  const leggi = () =>
+    $state.snapshot({
+      d: Object.fromEntries(campi.map((k) => [k, d[k] ?? ''])) as typeof inizio.d,
+      n,
+      tags,
+      linked,
+      questions,
+    });
+  function scrivi(x: typeof inizio) {
+    d = { ...r.sheet, ...x.d };
+    n = x.n;
+    tags = [...x.tags];
+    linked = x.linked.filter((s) => r.suggestions.includes(s));
+    questions = [...x.questions];
+  }
   const proof = $derived(proofList.find((x) => x.n === n)?.testo ?? '');
   const draft = $derived({
     ...d,
@@ -108,6 +132,10 @@
   use:editor={{
     auto: r.editable,
     base: r.versions['sheet'],
+    server,
+    leggi,
+    scrivi,
+    nome: 'L’abstract',
     bozza: r.editable ? c.codice + ':sheet' : undefined,
   }}
 >

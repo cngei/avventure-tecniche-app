@@ -1,6 +1,10 @@
 <script lang="ts">
   import Requirements from './Requirements.svelte';
-  import { editor, invio } from '../forms';
+  import { invio } from '../forms';
+  import { avvisi } from '../avvisi';
+  import { orfane, testo, togliBozza } from '../bozze';
+  import { onMount } from 'svelte';
+  import Materiale from './Materiale.svelte';
   import { timeline, timetable, clock, dayBounds, cost, euro } from '../domain';
   import type { Dashboard } from '../server/dashboard';
   import Moment from './Moment.svelte';
@@ -10,6 +14,35 @@
     begin = $bindable(),
   }: { a: Dashboard; r: NonNullable<Dashboard['course']>; begin: string } = $props();
   let c = $derived(r.c);
+  // Un momento eliminato altrove non ha più un modulo dove rimettere ciò che era rimasto scritto.
+  onMount(() => {
+    if (!r.editable) return;
+    const perse = [
+      ...orfane(
+        c.codice + ':moment:',
+        r.agenda.map((m) => m.id),
+      ),
+      ...orfane(
+        c.codice + ':material:',
+        r.items.map((m) => m.id),
+      ),
+    ];
+    for (const bozza of perse)
+      avvisi.set(bozza, {
+        testo: 'Una voce eliminata aveva un testo non salvato: copialo da qui, se ti serve.',
+        copia: testo(bozza.stato),
+        azioni: [
+          {
+            nome: 'Fatto, chiudi',
+            fai() {
+              togliBozza(bozza.chiave);
+              avvisi.delete(bozza);
+            },
+          },
+        ],
+      });
+    return () => perse.forEach((b) => avvisi.delete(b));
+  });
   let times = $derived(timeline(r.agenda, c.ambito, begin));
   let totals = $derived.by(() => {
     const groups = new Map<string, { name: string; per: number; total: number; euro: number | null }>();
@@ -119,63 +152,7 @@
 </p>
 {#if !r.items.length}<p class="note">Nessun materiale: se non serve niente, va bene così.</p>{/if}
 {#each [...r.items, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}
-  <form
-    method="post"
-    use:editor={{ auto: !!m && r.editable, base: r.versions['material:' + m?.id], segue: true }}
-    class="panel"
-  >
-    <input type="hidden" name="corso" value={c.codice} /><input
-      type="hidden"
-      name="id"
-      value={m?.id ?? ''}
-    /><input type="hidden" name="action" value="material" />
-    <fieldset disabled={!r.editable} class="form">
-      <div class="row">
-        <label>Materiale<input name="nome" value={m?.nome ?? ''} required /></label>
-        <label>
-          Quantità<input name="quantita" inputmode="decimal" required value={m?.quantita ?? 1} />
-        </label>
-        <label>
-          Base<select name="base">
-            <option value="in_tutto">In tutto</option><option
-              value="per_persona"
-              selected={m?.base === 'per_persona'}
-            >
-              Per ragazzo
-            </option><option value="per_pattuglia" selected={m?.base === 'per_pattuglia'}>
-              Per pattuglia
-            </option>
-          </select>
-        </label>
-        <label>
-          Natura<select name="natura">
-            <option value="monouso">Monouso</option><option
-              value="riutilizzabile"
-              selected={m?.riutilizzabile}
-            >
-              Riutilizzabile
-            </option><option value="di_recupero" selected={m?.di_recupero}>Di recupero</option>
-          </select>
-        </label>
-      </div>
-      <div class="row">
-        <label class="pick">
-          <input type="checkbox" name="da_casa" checked={m?.da_casa} />Lo portano i ragazzi da casa · a
-          carico dei ragazzi: non entra nel budget
-        </label>
-        <label>Link per l’acquisto<input type="url" name="link" value={m?.link ?? ''} /></label>
-        <label class="unit-cost">
-          € a pezzo<input inputmode="decimal" name="costo_unitario" value={m?.costo_unitario ?? ''} />
-        </label>
-      </div>
-      <div class="row">
-        <button class="btn sm">{m ? 'Salva' : '+ Aggiungi materiale'}</button>
-        {#if m}<button class="btn alt sm danger" name="action" value="deleteMaterial" formnovalidate>
-            Elimina
-          </button>{/if}
-      </div>
-    </fieldset>
-  </form>
+  <Materiale {m} {r} />
 {/each}
 <section class="panel scroll">
   <h2 class="h2">Totali per tutto il campo</h2>
