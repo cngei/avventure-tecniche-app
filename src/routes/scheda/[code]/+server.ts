@@ -45,8 +45,8 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
   field('Specialità collegate', d.specialita_collegate?.join(' · '));
   field('Prova di PO', [d.prova_n, d.prova, d.prova_note].filter(Boolean).join(' · '));
   field('Impegno fisico', d.fisico);
-  field('Cosa dovete già saper fare', d.capacita);
-  field('Cosa portate voi', d.portate);
+  field('Per partecipare dovete', d.capacita);
+  field('Cosa mettere nello zaino', d.portate);
   field('Etichette in ordine di priorità', d.etichette?.join(' · '));
   field('Tre domande del livello', d.domande_livello?.join('\n'));
   field(
