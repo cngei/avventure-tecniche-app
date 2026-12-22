@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { writable } from 'svelte/store';
 import { deserialize } from '$app/forms';
 import type { PageData } from '../routes/$types';
@@ -10,7 +11,24 @@ type Dati = Pick<PageData, 'app' | 'pending'>;
 export const freschi = writable<{ href: string; dati: Dati } | null>(null);
 
 let ultimo = 0;
+let attese: (() => void)[] = [];
+/** Da fare appena la pagina mostra dati nuovi. */
+export const poiFresco = (fai: () => void) => void attese.push(fai);
+
 let riprova: ReturnType<typeof setTimeout> | undefined;
+// Se un modulo cambia posto nella pagina il browser gli toglie il cursore, e chi sta scrivendo
+// continuerebbe a vuoto.
+async function senzaPerdereIlCursore(cambia: () => void) {
+  const campo = document.activeElement;
+  const testo = campo instanceof HTMLInputElement || campo instanceof HTMLTextAreaElement ? campo : null;
+  const [da, a] = [testo?.selectionStart, testo?.selectionEnd];
+  cambia();
+  await tick();
+  if (!(campo instanceof HTMLElement) || !campo.isConnected || document.activeElement === campo) return;
+  if (document.activeElement !== document.body) return;
+  campo.focus({ preventScroll: true });
+  if (testo && da != null && a != null) testo.setSelectionRange(da, a);
+}
 /** Vero se la pagina ora mostra i dati nuovi. Altrimenti resta com'è e si riprova da soli. */
 export async function aggiorna(): Promise<boolean> {
   clearTimeout(riprova);
@@ -31,8 +49,11 @@ export async function aggiorna(): Promise<boolean> {
     // Due aggiornamenti possono arrivare in ordine inverso: vale il più recente.
     if (esito.data.quando >= ultimo) {
       ultimo = esito.data.quando;
-      freschi.set({ href, dati: esito.data.dati });
+      await senzaPerdereIlCursore(() => freschi.set({ href, dati: esito.data!.dati }));
     }
+    const pronte = attese;
+    attese = [];
+    for (const fai of pronte) fai();
     return true;
   } catch {
     clearTimeout(riprova);
