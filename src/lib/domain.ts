@@ -24,6 +24,8 @@ export type Abstract = Partial<{
   specialita_collegate: string[];
   timbri: Record<string, boolean>;
 }>;
+// «Cosa mettere nello zaino»: solo ciò che è specifico del corso.
+export const ZAINO_MAX = 80;
 export const labels = [
   'acqua',
   'fuoco',
@@ -54,14 +56,11 @@ export function checks(d: Abstract, advisory = true) {
     'Prova di PO': [1, 2, 3].includes(Number(d.prova_n)) && len(d.prova) >= 15,
     Impegno: !!d.fisico,
     Etichette: !!d.etichette?.length,
-    'Cosa dovete già saper fare': len(d.capacita) >= (advisory ? 3 : 1),
-    'Cosa portate voi': len(d.portate) >= (advisory ? 3 : 1),
+    'Per partecipare dovete': len(d.capacita) >= (advisory ? 3 : 1),
+    'Cosa mettere nello zaino': len(d.portate) >= (advisory ? 3 : 1),
     'Tre domande del livello': [0, 1, 2].every((i) => len(d.domande_livello?.[i]) >= 8),
   };
 }
-// Chi risponde dei materiali portati dalle pattuglie: stessa frase in tutta l’app.
-export const RISPONDE =
-  'Se qualcosa che portano le pattuglie si rompe, si perde o viene rubato, ne risponde l’organizzazione.';
 export function scope(
   p: Pick<Profile, 'approvato' | 'ruolo' | 'corso' | 'ambito' | 'revocato'>,
   c: Pick<Course, 'codice' | 'ambito'>,
