@@ -113,6 +113,13 @@
       "when": 1797806400000,
       "tag": "0015_reparti_per_contesto",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797933600000,
+      "tag": "0016_cosa_portate_voi",
+      "breakpoints": true
     }
   ]
 }

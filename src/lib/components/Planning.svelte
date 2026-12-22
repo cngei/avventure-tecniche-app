@@ -44,8 +44,8 @@
   </p>
   {#if c.ambito === 'Avamposto'}
     <p class="note">
-      <strong>Il termine delle 16:30 è vincolante e non si può sforare:</strong> dopo i ragazzi devono
-      spostarsi per le attività successive (Agorà). Il time table deve chiudersi entro quell'ora.
+      <strong>Il termine delle 16:30 è vincolante e non si può sforare:</strong> dopo i ragazzi devono spostarsi
+      per le attività successive (Agorà). Il time table deve chiudersi entro quell'ora.
     </p>
   {/if}
   <label>
@@ -111,6 +111,11 @@
   Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove
   si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l’app. Se un materiale lo portano i
   ragazzi da casa, spunta la casella: non entra nel budget.
+</p>
+<p class="note">
+  Da casa arriva solo quello che è scritto in «Cosa mettere nello zaino» nell’abstract:
+  <b>{r.sheet.portate || 'non ancora scritto'}</b>. Dopo l’Ok si può togliere, mai aggiungere: quello che
+  serve in più lo fornisce il corso.
 </p>
 {#if !r.items.length}<p class="note">Nessun materiale: se non serve niente, va bene così.</p>{/if}
 {#each [...r.items, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}

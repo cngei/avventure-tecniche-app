@@ -147,7 +147,9 @@
       <p>{r.sheet.cosa}</p>
       <p>{r.sheet.output}</p>
       <p>{c.specialita[0]} · {r.sheet.prova}</p>
-      <p>{r.sheet.fisico} · {r.sheet.capacita} · {r.sheet.etichette?.join(' · ')}</p>
+      <p>{r.sheet.fisico} · {r.sheet.etichette?.join(' · ')}</p>
+      <p>Per partecipare dovete: {r.sheet.capacita || '—'}</p>
+      <p>Cosa mettere nello zaino: {r.sheet.portate || '—'}</p>
       <p>{r.sheet.specialita_collegate?.join(' · ')}</p>
       <ol>
         {#each r.sheet.domande_livello ?? [] as q}<li>{q}</li>{/each}

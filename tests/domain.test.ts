@@ -21,7 +21,7 @@ test('the timetable skips lunch and flags conflicting fixed times', () => {
   expect(b.start).toBe(810);
   expect(c.warning).toBe('Sovrapposizione');
 });
-test('all eight checks must pass', () => {
+test('all nine checks must pass', () => {
   expect(Object.values(checks({})).filter(Boolean)).toHaveLength(0);
   expect(
     Object.values(
@@ -33,6 +33,7 @@ test('all eight checks must pass', () => {
         fisico: 'Medio',
         etichette: ['acqua'],
         capacita: 'Niente',
+        portate: 'Niente',
         prova_n: 1,
         domande_livello: ['Domanda uno', 'Domanda due', 'Domanda tre'],
       }),
@@ -55,6 +56,7 @@ test('advisory lengths never bypass mandatory level questions or the principal P
     cosa: 'B',
     output: 'C',
     capacita: 'D',
+    portate: 'E',
     prova_n: 2,
     prova: 'Lavorare in pattuglia',
     domande_livello: ['Domanda 1', 'Domanda 2', 'Domanda 3'],
@@ -64,6 +66,7 @@ test('advisory lengths never bypass mandatory level questions or the principal P
   expect(Object.values(checks(sheet)).every(Boolean)).toBe(false);
   expect(Object.values(checks(sheet, false)).every(Boolean)).toBe(true);
   expect(Object.values(checks({ ...sheet, prova_n: 4 }, false)).every(Boolean)).toBe(false);
+  expect(Object.values(checks({ ...sheet, portate: ' ' }, false)).every(Boolean)).toBe(false);
   expect(
     Object.values(checks({ ...sheet, domande_livello: ['Domanda 1', 'Domanda 2', '?'] }, false)).every(
       Boolean,
