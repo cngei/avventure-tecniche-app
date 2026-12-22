@@ -111,6 +111,7 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
   await page.locator('[name=fisico]').selectOption('Medio');
   await page.getByRole('button', { name: 'acqua', exact: true }).click();
   await page.locator('[name=capacita]').fill('Niente');
+  await expect(page.locator('[name=portate]')).toHaveAttribute('maxlength', '80');
   await page.locator('[name=portate]').fill('Una macchina fotografica');
   for (let i = 0; i < 3; i++)
     await page
@@ -204,7 +205,7 @@ async function postCourse(page: Page, form: Record<string, string>) {
   });
 }
 test('review, resubmission, approval and restricted reopening', async ({ page }) => {
-  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","portate":"Un apparecchio che fa video\\nSe non lo avete, ditelo al CR","etichette":["acqua"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
+  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","portate":"Un apparecchio che fa video","etichette":["acqua"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
  insert into consegne(corso,tipo) values('ER1','abstract') on conflict(corso,tipo) do update set stato='consegnata',giri=1`);
   const {
     rows: [delivery],
