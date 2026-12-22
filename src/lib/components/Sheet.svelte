@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { editor } from '../forms';
-  import { labels, checks, ZAINO_MAX, type Abstract } from '../domain';
+  import { labels, checks, COSA_CONSIGLIATI, ZAINO_MAX, type Abstract } from '../domain';
   import { esempiLivello, esempiGenerici } from '../livelli';
   import Spunti from './Spunti.svelte';
   import Esito from './Esito.svelte';
@@ -123,14 +123,19 @@
       '«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».',
     )}
     <label>
-      2 · Cosa si fa · 2-3 frasi che fanno venire voglia<textarea
+      2 · Cosa si fa · 2-3 frasi che fanno venire voglia · {d.cosa?.trim().length ??
+        0}/{COSA_CONSIGLIATI}<textarea
         name="cosa"
         bind:value={d.cosa}
-        placeholder="Racconta alla pattuglia la giornata in almeno 60 caratteri"></textarea>
+        placeholder="Racconta alla pattuglia la giornata in 60-130 caratteri"></textarea>
     </label>
+    {#if r.editable && (d.cosa?.trim().length ?? 0) > COSA_CONSIGLIATI}<p class="warning" role="status">
+        Più lungo di {COSA_CONSIGLIATI} caratteri: puoi salvarlo e consegnarlo, ma sulla carta stampata per
+        le pattuglie il testo si rimpicciolisce. Prova ad accorciarlo.
+      </p>{/if}
     {@render help(
-      'È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, niente gergo tecnico.',
-      '«Il sottocampo diventa il vostro palcoscenico. Scegliete un momento della sua vita e trasformatelo in uno spettacolo che nessuno ha ancora osato provare: scene, canti e quel brivido prima di entrare in scena.»',
+      'È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, circa 130 caratteri in tutto, niente gergo tecnico.',
+      '«Il sottocampo ha una serata da vivere: la inventate voi, tra scene, canti e un fuoco. Poi sul palco ci salite voi.»',
     )}
     <label>
       3 · Cosa si porta a casa · l'output, in due righe<textarea
