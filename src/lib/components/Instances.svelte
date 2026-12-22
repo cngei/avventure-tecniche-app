@@ -17,7 +17,7 @@
     {actual.length} corsi su {a.courses.length} con iscritti reali · {Math.round(
       actual.reduce((n, c) => n + c.ragazzi_iscritti! / c.giorni, 0),
     )} assegnati al giorno
-    {#if a.p.ruolo !== 'ambito'}su {figures.ragazzi_at_giorno ?? 1898} attesi{/if}
+    {#if a.p.ruolo !== 'ambito'}su {figures.ragazzi_at_giorno ?? ''} attesi{/if}
   </p>
   <p>
     {a.courses.reduce((n, c) => n + (c.capi_corso ?? c.istanze * 2), 0)} Capi Corso · {a.courses.reduce(
