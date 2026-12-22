@@ -2,7 +2,7 @@
   import Requirements from './Requirements.svelte';
   import { enhance } from '$app/forms';
   import { editor } from '../forms';
-  import { timeline, timetable, clock, dayBounds, cost, euro, RISPONDE } from '../domain';
+  import { timeline, timetable, clock, dayBounds, cost, euro } from '../domain';
   import type { Dashboard } from '../server/dashboard';
   import Moment from './Moment.svelte';
   let {
@@ -113,9 +113,9 @@
   ragazzi da casa, spunta la casella: non entra nel budget.
 </p>
 <p class="note">
-  Da casa arriva solo quello che è scritto in «Cosa portate voi» nell’abstract:
+  Da casa arriva solo quello che è scritto in «Cosa mettere nello zaino» nell’abstract:
   <b>{r.sheet.portate || 'non ancora scritto'}</b>. Dopo l’Ok si può togliere, mai aggiungere: quello che
-  serve in più lo fornisce il corso. {RISPONDE}
+  serve in più lo fornisce il corso.
 </p>
 {#if !r.items.length}<p class="note">Nessun materiale: se non serve niente, va bene così.</p>{/if}
 {#each [...r.items, ...(r.editable ? [null] : [])] as m (m?.id ?? 'new')}

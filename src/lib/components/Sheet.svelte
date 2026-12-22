@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { editor } from '../forms';
-  import { labels, checks, RISPONDE, type Abstract } from '../domain';
+  import { labels, checks, ZAINO_MAX, type Abstract } from '../domain';
   import { esempiLivello, esempiGenerici } from '../livelli';
   import Spunti from './Spunti.svelte';
   import Esito from './Esito.svelte';
@@ -188,26 +188,28 @@
       'Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.',
     )}
     <label>
-      6 · Cosa dovete già saper fare · solo capacità, niente oggetti<textarea
+      6 · Per partecipare dovete: · capacità e condizioni, niente oggetti<textarea
         name="capacita"
         bind:value={d.capacita}
-        placeholder="Indica le capacità necessarie. Se non ci sono prerequisiti, scrivi «Niente»."
+        placeholder="Saper nuotare, camminare per diverse ore… Se non serve niente, scrivi «Niente»."
       ></textarea>
     </label>
     {@render help(
-      "Solo le capacità senza le quali il corso non si può fare o non è sicuro. Le leggono i ragazzi quando scelgono: se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Niente». Se non sai ancora cosa serve, lascia il campo vuoto: nel catalogo non compare niente e se ne parla con gli AT. Quando una capacità vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.",
+      "Completa la frase «Per partecipare dovete…»: saper nuotare, camminare per diverse ore, accettare spazi stretti e buio. Solo ciò senza cui il corso non si può fare o non è sicuro, una cosa per riga, e niente oggetti: quelli vanno nello zaino, al campo 7. Se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Niente». Se non sai ancora cosa serve, lascia il campo vuoto e se ne parla con i Responsabili di Area. Quando vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.",
       '«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»',
     )}
     <label>
-      7 · Cosa portate voi · gli oggetti che porta la pattuglia, uno per riga<textarea
+      7 · Cosa mettere nello zaino: · solo oggetti specifici del corso · {d.portate?.length ??
+        0}/{ZAINO_MAX}<input
         name="portate"
+        maxlength={ZAINO_MAX}
         bind:value={d.portate}
-        placeholder="Al massimo 3 cose, per pattuglia. Se non serve niente, scrivi «Niente»."></textarea>
+        placeholder="Solo ciò che serve a questo corso. Se non serve niente, scrivi «Niente»."
+      />
     </label>
     {@render help(
-      'Al massimo 3 cose, per pattuglia e non a testa. Solo oggetti che una pattuglia ha già o può farsi prestare: niente acquisti. Scrivi il minimo che basta e, nell’ultima riga, cosa succede se non ce l’hanno: nessuno deve rinunciare al corso per un oggetto. Se non serve niente, scrivi «Niente». Dopo l’Ok all’abstract si può togliere qualcosa (scrivi ai Responsabili di Area), mai aggiungere: quello che serve in più lo fornisce il corso. ' +
-        RISPONDE,
-      'per Videomaking: «Un apparecchio che fa video, con caricatore e memoria libera: macchina fotografica o telefono. Se non l’avete, scegliete lo stesso il corso e ditelo al vostro Capo Reparto.»',
+      'Solo oggetti specifici di questo corso, in 80 caratteri: al massimo 3, per pattuglia e non a testa. Borraccia, cappellino e tutto ciò che serve in ogni corso non vanno qui: nascondono l’unica cosa che conta. Cose che una pattuglia ha già o può farsi prestare, niente acquisti. Scrivi il minimo che basta, perché è un requisito: senza, la pattuglia non può partecipare, e tocca al Capo Reparto aiutarla a trovarlo o a farselo prestare. I telefoni sono ammessi, se servono per l’attività. Se non serve niente, scrivi «Niente». Dopo l’Ok all’abstract si può togliere qualcosa (scrivi ai Responsabili di Area), mai aggiungere: quello che serve in più lo fornisce il corso.',
+      'per Videomaking: «Macchina fotografica o telefono che fa video, caricatore, memoria libera».',
     )}
     <h3>8 · Etichette · da una a tre, la prima è la principale</h3>
     {@render help(
@@ -290,9 +292,9 @@
   <p>{d.fisico ?? '—'}</p>
   <h3>Etichette</h3>
   <p>{tags.join(' · ') || '—'}</p>
-  <h3>Cosa dovete già saper fare</h3>
-  <p>{d.capacita || '—'}</p>
-  <h3>Cosa portate voi</h3>
+  <h3>Per partecipare dovete:</h3>
+  <p class="righe">{d.capacita || '—'}</p>
+  <h3>Cosa mettere nello zaino:</h3>
   <p class="righe">{d.portate || '—'}</p>
   <h3>Tre domande per decidere il livello</h3>
   <ol>
