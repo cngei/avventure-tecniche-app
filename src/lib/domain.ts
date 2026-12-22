@@ -26,6 +26,8 @@ export type Abstract = Partial<{
 }>;
 // «Cosa mettere nello zaino»: solo ciò che è specifico del corso.
 export const ZAINO_MAX = 80;
+// «Cosa si fa»: lunghezza consigliata, non un blocco. Oltre, sulla carta stampata il testo si rimpicciolisce.
+export const COSA_CONSIGLIATI = 130;
 export const labels = [
   'acqua',
   'fuoco',
