@@ -15,6 +15,10 @@
   --muted: #49695e;
   --warning: #a2362d;
   --ochre: #845000;
+  /* contesti, versione scura per testi e segnaposto */
+  --erranti: #7b3f9c;
+  --avamposto: #ad4508;
+  --crocevia: #006873;
   --body: 'Montserrat Variable', system-ui, sans-serif;
   accent-color: var(--green);
 }
