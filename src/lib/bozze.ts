@@ -1,84 +1,93 @@
 // Copia locale di ciò che si sta scrivendo, per quando il salvataggio non riesce.
-// Solo nel browser, solo finché il server non conferma. Mai per i dati dei Capi Corso.
-type Campo = { tipo: string; valore: string };
-type Bozza = { finestra: string; quando: number; campi: Campo[] };
+// Una per finestra: nessuna finestra tocca quella di un'altra. Legata all'utente, si cancella
+// quando il server conferma, con «Esci», se entra un altro utente e comunque dopo una settimana.
+// Mai per i dati dei Capi Corso.
+export type Bozza = { chiave: string; quando: number; stato: unknown };
 const PREFISSO = 'at_bozza:';
-const DURATA = 30 * 24 * 3600 * 1000;
+const DURATA = 7 * 24 * 3600 * 1000;
+let utente = '';
 let finestra = '';
 
-const campi = (form: HTMLFormElement) => [
-  ...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-    'input:not([type=hidden],[type=file]),textarea,select',
-  ),
-];
-const spunta = (el: Element): el is HTMLInputElement =>
-  el instanceof HTMLInputElement && ['checkbox', 'radio'].includes(el.type);
-const leggi = (form: HTMLFormElement): Campo[] =>
-  campi(form).map((el) => ({
-    tipo: el.type + '|' + el.name,
-    valore: spunta(el) ? String(el.checked) : el.value,
-  }));
+const memoria = <T>(fai: (m: Storage) => T, senza: T) => {
+  try {
+    return fai(localStorage);
+  } catch {
+    return senza;
+  }
+};
+const chiavi = () => memoria((m) => Object.keys(m).filter((k) => k.startsWith(PREFISSO)), []);
+const leggi = (chiave: string) =>
+  memoria((m) => {
+    const { quando, stato } = JSON.parse(m.getItem(chiave) ?? '{}') as Bozza;
+    return quando ? { chiave, quando, stato } : null;
+  }, null);
 
-export function salvaBozza(chiave: string, form: HTMLFormElement) {
-  finestra ||= Math.random().toString(36).slice(2);
-  try {
-    const bozza: Bozza = { finestra, quando: Date.now(), campi: leggi(form) };
-    localStorage.setItem(PREFISSO + chiave, JSON.stringify(bozza));
-  } catch {
-    /* browser senza memoria locale: resta il modulo aperto */
+/** All'apertura della pagina. Senza utente (pagina di accesso) toglie solo le bozze scadute. */
+export function apriBozze(id: string | undefined) {
+  if (!finestra) {
+    finestra = crypto.randomUUID();
+    // Finché la finestra è aperta tiene un segnaposto: così le altre non offrono la sua bozza.
+    void navigator.locks?.request(PREFISSO + finestra, () => new Promise(() => {}));
+  }
+  utente = id ?? '';
+  for (const chiave of chiavi()) {
+    const scaduta = Date.now() - (leggi(chiave)?.quando ?? 0) > DURATA;
+    if (scaduta || (id && !chiave.startsWith(PREFISSO + id + ':'))) togliBozza(chiave);
   }
 }
-export function togliBozza(chiave: string, soloMia = false) {
-  try {
-    if (soloMia && trovaGrezza(chiave)?.finestra !== finestra) return;
-    localStorage.removeItem(PREFISSO + chiave);
-  } catch {
-    /* come sopra */
+let uscita = false;
+/** Con «Esci». Il clic toglie il cursore dal campo, che chiederebbe subito un'ultima copia. */
+export function togliTutte() {
+  chiavi().forEach(togliBozza);
+  uscita = true;
+  // Se chi scrive ci ripensa e resta, le copie riprendono.
+  setTimeout(() => (uscita = false), 2000);
+}
+export const togliBozza = (chiave: string) => memoria((m) => m.removeItem(chiave), undefined);
+
+/** Dove questa finestra tiene la bozza del modulo. */
+export const mia = (modulo: string) => PREFISSO + utente + ':' + modulo + ':' + finestra;
+/** Un posto a sé, per un testo messo da parte. */
+export const daParte = (modulo: string) => PREFISSO + utente + ':' + modulo + ':' + crypto.randomUUID();
+/** Vero solo se la copia c'è davvero. */
+export const salvaBozza = (chiave: string, stato: unknown) =>
+  memoria((m) => {
+    if (uscita) return false;
+    m.setItem(chiave, JSON.stringify({ quando: Date.now(), stato }));
+    return true;
+  }, false);
+
+/** Le bozze rimaste da finestre ormai chiuse, dalla più recente. */
+export async function trovaBozze(modulo: string) {
+  const inizio = PREFISSO + utente + ':' + modulo + ':';
+  const cerca = async () => {
+    const aperte = new Set((await navigator.locks?.query())?.held?.map((l) => l.name));
+    const tutte = chiavi().filter((k) => k.startsWith(inizio) && k !== mia(modulo));
+    const chiuse = tutte.filter((k) => !aperte.has(PREFISSO + k.slice(inizio.length)));
+    return { chiuse, resta: tutte.length > chiuse.length };
+  };
+  let { chiuse, resta } = await cerca();
+  if (resta) {
+    // Ricaricando, la pagina di prima può risultare aperta ancora per un attimo.
+    await new Promise((r) => setTimeout(r, 1200));
+    ({ chiuse, resta } = await cerca());
   }
+  return chiuse
+    .map(leggi)
+    .filter((b) => b !== null)
+    .sort((a, b) => b.quando - a.quando);
 }
-function trovaGrezza(chiave: string): Bozza | null {
-  try {
-    return JSON.parse(localStorage.getItem(PREFISSO + chiave) ?? 'null') as Bozza | null;
-  } catch {
-    return null;
-  }
+/** Bozze di voci che non esistono più, per esempio un momento eliminato altrove. */
+export const orfane = (inizio: string, vive: string[]) =>
+  chiavi()
+    .filter((k) => k.startsWith(PREFISSO + utente + ':' + inizio))
+    .filter((k) => !vive.includes(k.slice((PREFISSO + utente + ':' + inizio).length).split(':')[0]))
+    .map(leggi)
+    .filter((b) => b !== null);
+
+/** Tutto il testo scritto in un modulo, da copiare a mano. */
+export function testo(stato: unknown): string {
+  if (typeof stato === 'string') return stato.trim();
+  if (!stato || typeof stato !== 'object') return '';
+  return Object.values(stato).map(testo).filter(Boolean).join('\n');
 }
-/** La bozza rimasta da prima, se dice qualcosa di diverso da ciò che è già nel modulo. */
-export function trovaBozza(chiave: string, form: HTMLFormElement): Bozza | null {
-  const bozza = trovaGrezza(chiave);
-  if (!bozza) return null;
-  const uguale = JSON.stringify(bozza.campi) === JSON.stringify(leggi(form));
-  if (uguale || Date.now() - bozza.quando > DURATA) {
-    togliBozza(chiave);
-    return null;
-  }
-  return bozza;
-}
-/** Rimette la bozza nei campi. Falso se il modulo nel frattempo ha cambiato forma. */
-export function rimettiBozza(bozza: Bozza, form: HTMLFormElement) {
-  const ora = campi(form);
-  if (
-    ora.length !== bozza.campi.length ||
-    ora.some((el, i) => el.type + '|' + el.name !== bozza.campi[i].tipo)
-  )
-    return false;
-  ora.forEach((el, i) => {
-    const { valore } = bozza.campi[i];
-    if (spunta(el)) {
-      // Nelle scelte singole conta solo quella accesa: le altre si spengono da sole.
-      if (String(el.checked) === valore || (el.type === 'radio' && valore !== 'true')) return;
-      el.checked = valore === 'true';
-    } else {
-      if (el.value === valore) return;
-      el.value = valore;
-    }
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  return true;
-}
-export const testoBozza = (bozza: Bozza) =>
-  bozza.campi
-    .filter((c) => /^(text|textarea|url)\b/.test(c.tipo) && c.valore.trim())
-    .map((c) => c.valore)
-    .join('\n\n');
