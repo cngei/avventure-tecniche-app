@@ -1,6 +1,6 @@
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { enhance } from '$app/forms';
-import { refreshAll } from '$app/navigation';
+import { aggiorna } from './dati';
 import { avvisi, salvati } from './avvisi';
 import { daParte, mia, salvaBozza, testo, togliBozza, trovaBozze } from './bozze';
 
@@ -70,13 +70,6 @@ const dati = (esito: Esito) =>
     ripetuto?: boolean;
     uguale?: boolean;
   } | null;
-/** Senza rete, aggiornare la pagina la sostituirebbe con un errore: meglio lasciarla com'è. */
-const raggiungibile = () =>
-  fetch('/health/live', { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(
-    (r) => r.ok,
-    () => false,
-  );
-
 /** Invio semplice. Se non riesce il modulo resta dov'è, con il testo dentro. */
 export function invio(form: HTMLFormElement, prima?: SubmitFunction) {
   const codice = ricevuta();
@@ -105,9 +98,13 @@ export function invio(form: HTMLFormElement, prima?: SubmitFunction) {
         const d = dati(esito);
         if (d?.ripetuto && !d.uguale) {
           avvisi.set(form, { testo: GIA_ARRIVATO });
-          await esito.update({ reset: false });
+          await aggiorna();
         } else if (dopo) await dopo(esito);
-        else await esito.update();
+        else if (esito.result.type === 'success') {
+          HTMLFormElement.prototype.reset.call(form);
+          salvati.update((n) => n + 1);
+          await aggiorna();
+        } else await esito.update();
       } finally {
         busy = false;
       }
@@ -292,10 +289,10 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
         ],
       });
     async function carica() {
-      if (!(await raggiungibile()))
+      if (!(await aggiorna()))
         return void chiedi('L’app o la rete non rispondono: l’altra versione non si può caricare ora.');
+      await tick();
       const mio = o.leggi();
-      await refreshAll();
       if (!active) return;
       pulito();
       conflict = false;
@@ -399,13 +396,13 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
           consegnaCopia(
             'Questa voce è stata eliminata in un’altra finestra. Quello che avevi scritto è qui: copialo.',
           );
-          if (await raggiungibile()) await refreshAll();
+          await aggiorna();
         } else if (esito.result.status === 409 && incerto) {
           // La consegna rimasta senza risposta era arrivata: da allora non si scrive più.
           codice.chiusa();
           avvisi.delete(esplicito);
           consegnaCopia(ARRIVATA);
-          if (await raggiungibile()) await refreshAll();
+          await aggiorna();
         } else avvisi.set(form, { nome: o.nome, testo: 'Non salvato: ' + message });
         return;
       }
@@ -430,7 +427,7 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
       // È salvato: mentre la pagina si aggiorna si può già consegnare.
       form.removeAttribute('aria-busy');
       // Non update(): sposterebbe il cursore, e chi sta scrivendo continuerebbe a vuoto.
-      if (await raggiungibile()) await refreshAll();
+      await aggiorna();
     };
     return attendi(controller, async (esito) => {
       try {
