@@ -1,22 +1,26 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import type { Dashboard } from '../server/dashboard';
-  import { INPUTS, derive, type InputKey } from '../numeri';
+  import { INPUTS, RULES, derive, type InputKey } from '../numeri';
   let { a }: { a: Dashboard } = $props();
   const current = $derived(Object.fromEntries(a.figures.map((f) => [f.chiave, f.valore])));
   let draft = $state<Record<string, string>>({});
   const value = (k: InputKey) => (draft[k] !== undefined ? Number(draft[k]) : (current[k] ?? 0));
+  const rule = (k: InputKey) => current[k] ?? 0;
   const contesti = $derived(new Set(a.arc.map((c) => c.ambito)).size || 1);
   const valid = $derived(
     INPUTS.every((i) => {
       const v = value(i.key);
       return Number.isInteger(v) && v >= i.min && v <= i.max && (draft[i.key] ?? '') !== '-';
-    }) && value('ragazzi_min_istanza') <= value('ragazzi_max_istanza'),
+    }),
   );
   const next = $derived(
     valid
       ? derive(
-          Object.fromEntries(INPUTS.map((i) => [i.key, value(i.key)])) as Record<InputKey, number>,
+          Object.fromEntries([
+            ...INPUTS.map((i) => [i.key, value(i.key)]),
+            ...RULES.map((k) => [k, rule(k)]),
+          ]) as Record<InputKey, number>,
           contesti,
         )
       : null,
@@ -71,7 +75,7 @@
           </tbody>
         </table>
       {:else}
-        <p class="warning">Controlla i numeri: valori interi, minimo non superiore al massimo.</p>
+        <p class="warning">Controlla i numeri: valori interi, nei limiti.</p>
       {/if}
       <button
         class="btn"

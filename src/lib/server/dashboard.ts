@@ -25,6 +25,8 @@ import {
 } from './schema';
 import { type Profile, approved, effectiveProfile } from './auth';
 import { taken } from './profiles';
+import { textVars } from './numeri';
+import { fill } from '../numeri';
 import { questions } from './questions';
 import { readCourse } from './course';
 
@@ -121,8 +123,9 @@ export async function report(courses: (typeof corsi.$inferSelect)[]) {
 async function document(slug: string) {
   const [doc] = await db.select().from(documenti).where(eq(documenti.slug, slug));
   if (!doc) return null;
+  const text = fill(doc.md, await textVars(db));
   const markdown =
-    slug === 'spunti' ? doc.md.replace(/^## (.*)restituzione/gim, '## $1Rielaborazione') : doc.md;
+    slug === 'spunti' ? text.replace(/^## (.*)restituzione/gim, '## $1Rielaborazione') : text;
   const sections = markdown.split(/(?=^## )/m).map((block, i) => ({
     id: 'section-' + i,
     title: block.match(/^## (.*)/)?.[1] ?? 'Introduzione',

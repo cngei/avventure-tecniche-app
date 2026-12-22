@@ -12,8 +12,6 @@ describe('numeri del campo', () => {
         capi_reparto: 588,
         turni: 2,
         rapporto_adulti: 7,
-        ragazzi_min_istanza: 25,
-        ragazzi_max_istanza: 35,
       }),
     ).toEqual({
       ragazzi_totali: 3796,
@@ -36,12 +34,24 @@ describe('numeri del campo', () => {
       capi_reparto: 640,
       turni: 2,
       rapporto_adulti: 7,
-      ragazzi_min_istanza: 25,
-      ragazzi_max_istanza: 35,
     });
     expect(d.ragazzi_totali).toBe(4070);
     expect(d.ragazzi_at_giorno).toBe(2035);
     expect(d.adulti_min_giorno).toBe(291);
     expect(d.cr_disponibili_turno).toBe(320);
+  });
+});
+
+import { fill, textValues } from '../src/lib/numeri';
+describe('testi con numeri', () => {
+  const f = { esploratori: 3546, ragazzi_totali: 3796, pattuglie: 599, reparti: 152 };
+  test('migliaia con il punto, decimali con la virgola', () => {
+    const v = textValues(f, [], '22 dicembre 2026');
+    expect(v.esploratori).toBe('3.546');
+    expect(v.ragazzi_totali).toBe('3.796');
+    expect(v.pattuglie_per_reparto).toBe('3,9');
+  });
+  test('un segnaposto sconosciuto resta visibile', () => {
+    expect(fill('{{reparti}} e {{nope}}', { reparti: '161' })).toBe('161 e {{nope}}');
   });
 });
