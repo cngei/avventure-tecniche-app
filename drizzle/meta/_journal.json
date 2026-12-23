@@ -141,6 +141,13 @@
       "when": 1797958800000,
       "tag": "0019_versioni_moduli",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798012800000,
+      "tag": "0020_otto_etichette",
+      "breakpoints": true
     }
   ]
 }
