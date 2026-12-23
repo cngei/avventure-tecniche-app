@@ -28,18 +28,33 @@ export type Abstract = Partial<{
 export const ZAINO_MAX = 80;
 // «Cosa si fa»: lunghezza consigliata, non un blocco. Oltre, sulla carta stampata il testo si rimpicciolisce.
 export const COSA_CONSIGLIATI = 130;
+// Etichette del corso: tre per ogni carta. I nomi compaiono identici sul catalogo pubblico e sulle carte
+// stampate: se cambiano qui, vanno cambiati anche in index.html del repo del catalogo.
+export const ETICHETTE_PER_CORSO = 3;
 export const labels = [
-  'acqua',
-  'fuoco',
-  'costruire',
-  'cura',
-  'racconto',
-  'natura',
-  'squadra',
-  'fatica',
-  'impegno per gli altri',
-  'scoperta',
+  'Costruire',
+  'Raccontare',
+  'Prendersi cura',
+  'Esplorare',
+  'Mettersi alla prova',
+  'Cavarsela con poco',
+  'Guidare gli altri',
+  'Fare qualcosa di utile',
 ] as const;
+export type Label = (typeof labels)[number];
+export const labelHelp: Record<Label, string> = {
+  Costruire: 'fabbrica o ripara qualcosa con le proprie mani',
+  Raccontare: 'prepara una storia, uno spettacolo, un video o un diario per qualcuno',
+  'Prendersi cura': 'si occupa del benessere o della sicurezza di persone, oppure dell’ambiente',
+  Esplorare: 'scopre un luogo o un ambiente che non conosce',
+  'Mettersi alla prova':
+    'affronta una difficoltà del corpo o una paura, oppure una sfida che può anche non riuscire',
+  'Cavarsela con poco': 'risolve un problema con pochi mezzi o con materiali di fortuna',
+  'Guidare gli altri': 'impara a condurre un gruppo, un gioco o un’attività',
+  'Fare qualcosa di utile': 'lascia qualcosa che altri useranno davvero',
+};
+export const validLabels = (list?: string[]) =>
+  [...new Set(list ?? [])].filter((x): x is Label => (labels as readonly string[]).includes(x));
 export const states = ['Da contattare', 'Contattato', 'Ci sta', 'Non può'] as const;
 export function choices(d: Abstract) {
   return (
@@ -57,7 +72,7 @@ export function checks(d: Abstract, advisory = true) {
     Output: len(d.output) >= (advisory ? 30 : 1),
     'Prova di PO': [1, 2, 3].includes(Number(d.prova_n)) && len(d.prova) >= 15,
     Impegno: !!d.fisico,
-    Etichette: !!d.etichette?.length,
+    'Tre etichette': validLabels(d.etichette).length === ETICHETTE_PER_CORSO,
     'Per partecipare dovete': len(d.capacita) >= (advisory ? 3 : 1),
     'Cosa mettere nello zaino': len(d.portate) >= (advisory ? 3 : 1),
     'Tre domande del livello': [0, 1, 2].every((i) => len(d.domande_livello?.[i]) >= 8),
