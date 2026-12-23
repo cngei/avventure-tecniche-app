@@ -7,10 +7,6 @@ import {
   type Course,
   type Delivery,
   labels,
-  BISOGNI_MAX,
-  BISOGNO_LUNGO,
-  bisogniScritti,
-  chiedeBisogni,
   ETICHETTE_PER_CORSO,
   ZAINO_MAX,
   states,
@@ -237,10 +233,6 @@ async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: For
   )
     error(400, 'Selezione non valida');
   const questions = z.array(text.max(220)).length(3).parse(f.getAll('domanda'));
-  const conBisogni = chiedeBisogni(c.ambito);
-  const bisogni = conBisogni
-    ? bisogniScritti(z.array(text.max(BISOGNO_LUNGO)).max(BISOGNI_MAX).parse(f.getAll('bisogno')))
-    : [];
   const n = f.get('prova_n') ? z.coerce.number().int().min(1).max(3).parse(f.get('prova_n')) : null;
   const [proof] = n
     ? await tx
@@ -254,7 +246,6 @@ async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: For
     ...fields,
     etichette,
     domande_livello: questions,
-    ...(conBisogni && { bisogni }),
     specialita_collegate: linked,
     prova_n: n,
     prova: proof?.testo ?? '',
@@ -264,7 +255,7 @@ async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: For
   };
   const send = f.get('stamp') === 'yes';
   if (send) {
-    if (c.principale_candidate?.length || !Object.values(checks(dati, false, conBisogni)).every(Boolean))
+    if (c.principale_candidate?.length || !Object.values(checks(dati, false)).every(Boolean))
       error(400, 'Completa prima tutti i campi e conferma la specialità');
     await submit(tx, p, c, rows, 'abstract');
   }
