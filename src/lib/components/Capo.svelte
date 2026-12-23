@@ -38,7 +38,7 @@
   />
   <fieldset disabled={!r.editable} class="form">
     <div class="row">
-      <label>Nome e cognome<input name="nome" bind:value={v.nome} /></label>
+      <label>Nome e cognome<input name="nome" required={!person} bind:value={v.nome} /></label>
       <label>Sezione<input name="sezione" bind:value={v.sezione} /></label>
       <label>Telefono<input name="telefono" type="tel" bind:value={v.telefono} /></label>
       <label>Email<input name="email" type="email" bind:value={v.email} /></label>
