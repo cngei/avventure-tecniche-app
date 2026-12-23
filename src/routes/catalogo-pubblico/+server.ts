@@ -7,8 +7,7 @@ import type { RequestHandler } from './$types';
 // Elenco pubblico dei corsi per il catalogo. I testi escono interi: i limiti si controllano alla consegna,
 // perché una condizione di sicurezza tagliata a metà è peggio di una riga lunga. Contiene solo testi già approvati dai Responsabili
 // e nessun dato personale: per ogni corso la specialità principale e, se l'abstract è approvato,
-// titolo, cosa si fa, output, prova di PO, impegno fisico, cosa serve per partecipare, cosa mettere nello zaino, etichette
-// e, solo per gli Erranti, i bisogni della pattuglia.
+// titolo, cosa si fa, output, prova di PO, impegno fisico, cosa serve per partecipare, cosa mettere nello zaino ed etichette.
 const query = sql`
   select coalesce(jsonb_agg(r order by r->>'corso'), '[]'::jsonb) as elenco
   from (
@@ -77,18 +76,6 @@ const query = sql`
           limit 3
         ) z
       ),
-      'bisogni', case when c.ambito = 'Erranti' then (
-        select case when count(*) between 3 and 5 then jsonb_agg(q.l order by q.ord) end
-        from (
-          select btrim(t.b) as l, t.ord
-          from jsonb_array_elements_text(
-                 case when jsonb_typeof(s.dati->'bisogni') = 'array' then s.dati->'bisogni' else '[]'::jsonb end
-               ) with ordinality as t(b, ord)
-          where length(btrim(t.b)) > 0
-          order by t.ord
-          limit 5
-        ) q
-      ) end,
       'prova_n', pr.n,
       'prova',   pr.testo
     )) as r
