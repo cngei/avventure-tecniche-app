@@ -1,4 +1,4 @@
-import { and, or, eq } from 'drizzle-orm';
+import { and, or, eq, sql } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { delivered, nextStage, stages, missing, type Course, type Delivery } from '../domain';
 import type { Profile } from './auth';
@@ -91,7 +91,9 @@ export async function review(tx: Tx, p: Profile, c: Course, rows: Delivery[], f:
   if (row.tipo === 'abstract')
     await tx
       .update(schede)
-      .set({ stato: stato === 'ok' ? 'approvata' : 'in_corso' })
+      .set(
+        stato === 'ok' ? { stato: 'approvata', pubblicata: sql`${schede.dati}` } : { stato: 'in_corso' },
+      )
       .where(eq(schede.corso, c.codice));
   await notify(tx, c, row.tipo, stato === 'ok' ? 'Approvazione' : 'Revisione richiesta');
 }

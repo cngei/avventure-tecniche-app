@@ -115,6 +115,8 @@ export const equipaggio = table('equipaggio_profilo', {
 export const schede = table('schede', {
   corso: course().primaryKey(),
   dati: jsonb().$type<Abstract>().notNull().default({}),
+  // Ultimo testo approvato: è quello che legge il catalogo, anche mentre il Maestro ne corregge un altro.
+  pubblicata: jsonb().$type<Abstract>(),
   stato: text().notNull().default('da_iniziare'),
   aggiornata_il: now(),
   aggiornata_da: text(),
