@@ -38,7 +38,10 @@ const amount = z
   .string()
   .trim()
   .min(1)
-  .transform((s) => Number(s.replace(',', '.')))
+  // «1.200» in italiano è milleduecento, non uno e venti.
+  .transform((s) =>
+    Number((/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s) ? s.replaceAll('.', '') : s).replace(',', '.')),
+  )
   .pipe(z.number().min(0).max(1e7));
 const uuid = z.uuid();
 const step = z.object({ titolo: text, cosa: text, dur: z.number().int().min(1).max(1440) });
@@ -69,7 +72,9 @@ const json = <T>(s: z.ZodType<T>) =>
     .string()
     .transform((value, ctx) => {
       try {
-        return JSON.parse(value) as unknown;
+        return JSON.parse(value, (_, v: unknown) =>
+          typeof v === 'string' ? v.replaceAll('\0', '') : v,
+        ) as unknown;
       } catch {
         ctx.addIssue({ code: 'custom', message: 'JSON non valido' });
         return z.NEVER;

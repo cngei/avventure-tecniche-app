@@ -11,6 +11,9 @@ export async function updateProfile(tx: Tx, p: Profile, f: FormData) {
     .object({ nome: required, cognome: required, sezione: required, telefono: required.min(6) })
     .parse(Object.fromEntries(f));
   const course = f.get('assignment');
+  // Un corso preso da un altro non si può più scegliere, e il browser non lo invia: non è una richiesta di ruolo.
+  if (!p.approvato && !p.revocato && course === null)
+    error(409, 'Corso già assegnato: scegline un altro.');
   const assignment =
     course && !p.approvato && !p.revocato ? await role(tx, 'maestro', null, course) : {};
   await tx
@@ -43,7 +46,11 @@ async function role(tx: Tx, value: unknown, area: unknown, course: unknown) {
 export async function setTitle(tx: Tx, p: Profile, f: FormData) {
   if (!p.approvato || p.ruolo !== 'admin') error(403);
   const id = z.uuid().parse(f.get('id'));
-  const titolo = z.string().trim().max(60).parse(f.get('titolo') ?? '');
+  const titolo = z
+    .string()
+    .trim()
+    .max(60)
+    .parse(f.get('titolo') ?? '');
   await tx
     .update(profili)
     .set({ titolo: titolo || null })

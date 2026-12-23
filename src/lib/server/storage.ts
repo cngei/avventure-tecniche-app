@@ -16,14 +16,30 @@ function path(key: string) {
 export const readPhoto = (key: string) => readFile(path(key));
 export const removePhoto = (key: string) =>
   unlink(path(key)).catch(() => console.warn('Photo cleanup failed'));
+const RIGHE = [
+  ['perche', 'Perché ho detto sì'],
+  ['posso', 'Dove posso dare una mano'],
+  ['cerco', 'Dove ho bisogno di aiuto'],
+] as const;
 export async function saveBio(tx: Tx, user_id: string, f: FormData) {
   const field = z.string().trim().max(400);
   const bio = z.object({ perche: field, posso: field, cerco: field }).parse(Object.fromEntries(f));
   const [old] = await tx.select().from(equipaggio).where(eq(equipaggio.user_id, user_id));
+  // Ogni riga dice da quale testo è partita. Una riga non toccata non cancella quella scritta altrove.
+  for (const [k, nome] of RIGHE) {
+    // Il primo è il testo di partenza; gli altri sono invii di questa pagina rimasti senza risposta.
+    const note = f.getAll('versione_' + k).map((t) => String(t).trim()),
+      adesso = (old?.[k] ?? '').replace(/\r\n?/g, '\n').trim();
+    if (!note.length || note.includes(adesso)) continue;
+    if (bio[k] === note[0]) bio[k] = adesso;
+    else if (bio[k] !== adesso)
+      error(409, `«${nome}» è cambiata su un altro dispositivo: scegli qui sotto quale testo tenere.`);
+  }
   const current = old?.foto_path ?? null;
   let foto_path = current;
   const file = f.get('foto');
-  if (f.has('remove')) foto_path = null;
+  // «remove» arriva dalle pagine aperte prima dell'aggiornamento.
+  if (f.has('togli_foto') || f.has('remove')) foto_path = null;
   else if (file instanceof File && file.size) {
     if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
       error(400, 'Usa una foto JPG, PNG o WebP entro 5 MB');
