@@ -1,0 +1,3 @@
+-- L'abstract torna a nove campi per tutti: che cosa serve lo dice la pattuglia, non il Maestro.
+UPDATE documenti SET md = replace(md, $q$| Bisogni della pattuglia, solo per i corsi Erranti | Abstract, nel catalogo la pattuglia ne sceglie fino a due | Da tre a cinque bisogni veri della vita al campo su cui il corso sa dare una mano, al massimo 60 caratteri ciascuno. Scrivi solo quello che il corso può fare davvero: per la pattuglia è una promessa | «Accendere il fuoco quando piove», «Consumare meno legna», «Organizzare i turni del fuoco» |
+| Etichette | Abstract, sono stampate sulla carta del corso | Tre, scelte tra:$q$, $q$| Etichette | Abstract, sono stampate sulla carta del corso | Tre, scelte tra:$q$) WHERE slug = 'guida-scheda';
