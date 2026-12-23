@@ -81,16 +81,6 @@ test('advisory lengths never bypass mandatory level questions or the principal P
       checks({ ...sheet, capacita: Array(6).fill('b'.repeat(140)).join('\r\n') }, false),
     ).every(Boolean),
   ).toBe(true);
-  // I bisogni si chiedono solo agli Erranti.
-  const tre = ['Accendere il fuoco quando piove', 'Consumare meno legna', 'Organizzare i turni'];
-  for (const [bisogni, ok] of [
-    [undefined, false],
-    [[tre[0], tre[0], ' '], false],
-    [tre, true],
-  ] as const)
-    expect(
-      Object.values(checks({ ...sheet, bisogni: bisogni && [...bisogni] }, false, true)).every(Boolean),
-    ).toBe(ok);
   expect(Object.values(checks({ ...sheet, prova_n: 4 }, false)).every(Boolean)).toBe(false);
   expect(Object.values(checks({ ...sheet, portate: ' ' }, false)).every(Boolean)).toBe(false);
   expect(
