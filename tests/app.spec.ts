@@ -125,6 +125,10 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
       .locator('[name=domanda]')
       .nth(i)
       .fill('Sapete fare il passo ' + i + '?');
+  await expect(page.locator('[name=bisogno]')).toHaveCount(5);
+  await expect(page.getByRole('button', { name: 'Consegno l’abstract' })).toBeDisabled();
+  for (const [i, b] of ['Accendere quando piove', 'Meno legna', 'Turni del fuoco'].entries())
+    await page.locator('[name=bisogno]').nth(i).fill(b);
   await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
   await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
   await page.reload();
@@ -212,7 +216,7 @@ async function postCourse(page: Page, form: Record<string, string>) {
   });
 }
 test('review, resubmission, approval and restricted reopening', async ({ page }) => {
-  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","portate":"Un apparecchio che fa video","etichette":["Raccontare","acqua","Esplorare","Costruire"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
+  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","portate":"Un apparecchio che fa video","etichette":["Raccontare","acqua","Esplorare","Costruire"],"bisogni":["Accendere quando piove"," ","Meno legna","Turni del fuoco"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
  insert into consegne(corso,tipo) values('ER1','abstract') on conflict(corso,tipo) do update set stato='consegnata',giri=1`);
   const {
     rows: [delivery],
@@ -247,6 +251,15 @@ test('review, resubmission, approval and restricted reopening', async ({ page })
   await login(page, 'ambito');
   expect((await postCourse(page, { ...review, esito: 'ok' })).status()).toBe(409);
   expect((await postCourse(page, { ...review, esito: 'ok', giri: '2' })).status()).toBe(200);
+  // Dopo l'Ok il catalogo legge il testo, e può tenerlo in memoria.
+  const feed = await page.request.get('/catalogo-pubblico');
+  expect(feed.headers()['cache-control']).toBe('public, max-age=60');
+  expect(feed.headers()['access-control-allow-origin']).toBe('*');
+  const er1 = (await feed.json()).find((x: { corso: string }) => x.corso === 'ER1');
+  expect(er1).toMatchObject({
+    titolo: 'Il bosco',
+    bisogni: ['Accendere quando piove', 'Meno legna', 'Turni del fuoco'],
+  });
   const reopen = { ...review, esito: 'riapri', giri: '2', nota: 'Un ultimo controllo' };
   expect((await postCourse(page, reopen)).status()).toBe(403);
   await page.getByRole('button', { name: 'Esci', exact: true }).click();
@@ -255,6 +268,13 @@ test('review, resubmission, approval and restricted reopening', async ({ page })
   expect(
     (await db.query('select stato,giri,nota from consegne where id=$1', [delivery.id])).rows[0],
   ).toEqual({ stato: 'revisione', giri: 2, nota: reopen.nota });
+  // Riaperto: il Maestro riscrive, ma nel catalogo resta l'ultimo testo approvato.
+  await db.query(
+    `update schede set dati=jsonb_set(dati,'{titolo}','"Bozza non letta"') where corso='ER1'`,
+  );
+  expect(
+    (await db.query("select stato,pubblicata->>'titolo' as t from schede where corso='ER1'")).rows[0],
+  ).toEqual({ stato: 'in_corso', t: 'Il bosco' });
 });
 test('instances recalculate staffing, costs and capacity, with a return to equal allocation', async ({
   page,
@@ -773,6 +793,7 @@ const COMPLETA = {
     'Lo sai fare senza carta?',
     'Sai insegnarlo a un altro?',
   ],
+  bisogni: ['Accendere quando piove', 'Meno legna', 'Turni del fuoco'],
 };
 test('punto 8: «Consegno» senza rete non spegne il salvataggio automatico', async ({ page }) => {
   await schedaPulita(page);

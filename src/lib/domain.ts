@@ -22,12 +22,25 @@ export type Abstract = Partial<{
   prova_n: number | null;
   domande_livello: string[];
   specialita_collegate: string[];
+  bisogni: string[];
   timbri: Record<string, boolean>;
 }>;
 // «Cosa mettere nello zaino»: solo ciò che è specifico del corso.
 export const ZAINO_MAX = 80;
 // «Cosa si fa»: lunghezza consigliata, non un blocco. Oltre, sulla carta stampata il testo si rimpicciolisce.
 export const COSA_CONSIGLIATI = 130;
+// Limiti che bloccano la consegna, non il salvataggio: oltre, il testo non starebbe nel catalogo o sulla carta.
+export const TITOLO_MAX = 80;
+export const TESTO_MAX = 1500;
+export const CAPACITA_RIGHE = 6;
+export const CAPACITA_RIGA = 140;
+export const righe = (s?: string) =>
+  (s ?? '')
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+export const capacitaTroppe = (s?: string) =>
+  righe(s).length > CAPACITA_RIGHE || righe(s).some((x) => x.length > CAPACITA_RIGA);
 // Etichette del corso: tre per ogni carta. I nomi compaiono identici sul catalogo pubblico e sulle carte
 // stampate: se cambiano qui, vanno cambiati anche in index.html del repo del catalogo.
 export const ETICHETTE_PER_CORSO = 3;
@@ -55,6 +68,14 @@ export const labelHelp: Record<Label, string> = {
 };
 export const validLabels = (list?: string[]) =>
   [...new Set(list ?? [])].filter((x): x is Label => (labels as readonly string[]).includes(x));
+// Solo Erranti: i bisogni della pattuglia su cui il Maestro sa lavorare. Nel catalogo la pattuglia ne sceglie fino a due.
+export const BISOGNI_MIN = 3;
+export const BISOGNI_MAX = 5;
+export const BISOGNO_LUNGO = 60;
+export const chiedeBisogni = (ambito: string) => ambito === 'Erranti';
+export const bisogniScritti = (list?: string[]) => [
+  ...new Set((list ?? []).map((x) => x.trim()).filter(Boolean)),
+];
 export const states = ['Da contattare', 'Contattato', 'Ci sta', 'Non può'] as const;
 export function choices(d: Abstract) {
   return (
@@ -64,18 +85,19 @@ export function choices(d: Abstract) {
       : [])
   );
 }
-export function checks(d: Abstract, advisory = true) {
+export function checks(d: Abstract, advisory = true, bisogni = false) {
   const len = (s?: string) => s?.trim().length ?? 0;
   return {
-    Titolo: len(d.titolo) >= (advisory ? 3 : 1),
-    'Cosa si fa': len(d.cosa) >= (advisory ? 60 : 1),
-    Output: len(d.output) >= (advisory ? 30 : 1),
+    Titolo: len(d.titolo) >= (advisory ? 3 : 1) && len(d.titolo) <= TITOLO_MAX,
+    'Cosa si fa': len(d.cosa) >= (advisory ? 60 : 1) && len(d.cosa) <= TESTO_MAX,
+    Output: len(d.output) >= (advisory ? 30 : 1) && len(d.output) <= TESTO_MAX,
     'Prova di PO': [1, 2, 3].includes(Number(d.prova_n)) && len(d.prova) >= 15,
     Impegno: !!d.fisico,
     'Tre etichette': validLabels(d.etichette).length === ETICHETTE_PER_CORSO,
-    'Per partecipare dovete': len(d.capacita) >= (advisory ? 3 : 1),
+    'Per partecipare dovete': len(d.capacita) >= (advisory ? 3 : 1) && !capacitaTroppe(d.capacita),
     'Cosa mettere nello zaino': len(d.portate) >= (advisory ? 3 : 1),
     'Tre domande del livello': [0, 1, 2].every((i) => len(d.domande_livello?.[i]) >= 8),
+    ...(bisogni && { 'Almeno tre bisogni': bisogniScritti(d.bisogni).length >= BISOGNI_MIN }),
   };
 }
 export function scope(
