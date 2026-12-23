@@ -31,7 +31,7 @@ test('all nine checks must pass', () => {
         output: 'b'.repeat(30),
         prova: 'c'.repeat(15),
         fisico: 'Medio',
-        etichette: ['acqua'],
+        etichette: ['Costruire', 'Raccontare', 'Esplorare'],
         capacita: 'Niente',
         portate: 'Niente',
         prova_n: 1,
@@ -61,10 +61,12 @@ test('advisory lengths never bypass mandatory level questions or the principal P
     prova: 'Lavorare in pattuglia',
     domande_livello: ['Domanda 1', 'Domanda 2', 'Domanda 3'],
     fisico: 'Basso',
-    etichette: ['cura'],
+    etichette: ['Prendersi cura', 'Raccontare', 'Esplorare'],
   };
   expect(Object.values(checks(sheet)).every(Boolean)).toBe(false);
   expect(Object.values(checks(sheet, false)).every(Boolean)).toBe(true);
+  for (const etichette of [[], ['Raccontare', 'Esplorare'], ['acqua', 'Raccontare', 'Esplorare']])
+    expect(Object.values(checks({ ...sheet, etichette }, false)).every(Boolean)).toBe(false);
   expect(Object.values(checks({ ...sheet, prova_n: 4 }, false)).every(Boolean)).toBe(false);
   expect(Object.values(checks({ ...sheet, portate: ' ' }, false)).every(Boolean)).toBe(false);
   expect(

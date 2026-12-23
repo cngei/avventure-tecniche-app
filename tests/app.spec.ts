@@ -112,7 +112,11 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
   await page.locator('[name=titolo]').fill('Esploriamo');
   await page.getByText('Una prova di natura').click();
   await page.locator('[name=fisico]').selectOption('Medio');
-  await page.getByRole('button', { name: 'acqua', exact: true }).click();
+  for (const nome of ['Costruire', 'Raccontare'])
+    await page.getByRole('button', { name: nome, exact: true }).click();
+  await expect(page.getByText('scelte 2 su 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Esplorare', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Guidare gli altri', exact: true })).toBeDisabled();
   await page.locator('[name=capacita]').fill('Niente');
   await expect(page.locator('[name=portate]')).toHaveAttribute('maxlength', '80');
   await page.locator('[name=portate]').fill('Una macchina fotografica');
@@ -208,7 +212,7 @@ async function postCourse(page: Page, form: Record<string, string>) {
   });
 }
 test('review, resubmission, approval and restricted reopening', async ({ page }) => {
-  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","portate":"Un apparecchio che fa video","etichette":["acqua"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
+  await db.query(`insert into schede(corso,stato,dati) values ('ER1','consegnata_app','{"titolo":"Bosco & mare","cosa":"Una giornata","output":"Ricordo","fisico":"Medio","prova_n":1,"prova":"Una prova di natura","capacita":"Niente","portate":"Un apparecchio che fa video","etichette":["Raccontare","acqua","Esplorare","Costruire"],"domande_livello":["Sai farlo?","Lo sai dire?","Puoi insegnarlo?"]}') on conflict (corso) do update set dati=excluded.dati,stato=excluded.stato;
  insert into consegne(corso,tipo) values('ER1','abstract') on conflict(corso,tipo) do update set stato='consegnata',giri=1`);
   const {
     rows: [delivery],
@@ -517,7 +521,7 @@ test('pagina chiusa senza salvare: la bozza si ritrova, resiste a chi scrive e s
   await schedaPulita(page);
   await page.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
   await page.locator('[name=cosa]').fill(TESTO);
-  await page.locator('button', { hasText: /^acqua$/ }).click();
+  await page.locator('button', { hasText: /^Raccontare$/ }).click();
   await expect(barra(page)).toContainText('copia è al sicuro');
   await page.close();
   const nuova = await context.newPage();
@@ -532,7 +536,7 @@ test('pagina chiusa senza salvare: la bozza si ritrova, resiste a chi scrive e s
   await barra(nuova).getByText('Rimetti il testo').click();
   await expect(nuova.locator('[name=cosa]')).toHaveValue(TESTO);
   // Punto 14: tornano anche le scelte fatte con i pulsanti.
-  await expect(nuova.locator('button[aria-pressed=true]')).toContainText('acqua');
+  await expect(nuova.locator('button[aria-pressed=true]')).toContainText('Raccontare');
   await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
   await nuova.reload({ waitUntil: 'networkidle' });
   await expect(nuova.locator('[name=cosa]')).toHaveValue(TESTO);
@@ -763,7 +767,7 @@ const COMPLETA = {
   fisico: 'Medio',
   prova_n: 1,
   prova: 'Una prova di natura',
-  etichette: ['acqua'],
+  etichette: ['Costruire', 'Raccontare', 'Esplorare'],
   domande_livello: [
     'Hai già acceso un fuoco?',
     'Lo sai fare senza carta?',
