@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { sql } from 'drizzle-orm';
 import { db } from '#lib/server/db.ts';
+import { labels } from '#lib/domain.ts';
 import type { RequestHandler } from './$types';
 
 // Elenco pubblico dei corsi per il catalogo. Contiene solo testi già approvati dai Responsabili
@@ -67,7 +68,10 @@ const query = sql`
           from jsonb_array_elements_text(
                  case when jsonb_typeof(s.dati->'etichette') = 'array' then s.dati->'etichette' else '[]'::jsonb end
                ) with ordinality as t(e, ord)
-          where t.e in ('acqua','fuoco','costruire','cura','racconto','natura','squadra','fatica','impegno per gli altri','scoperta')
+          where t.e in (${sql.join(
+            labels.map((l) => sql`${l}`),
+            sql`, `,
+          )})
           group by t.e
           order by min(t.ord)
           limit 3
