@@ -44,6 +44,8 @@ const FERMA =
   'Salvato. La rete si è fermata subito dopo: la pagina si aggiorna da sola appena torna, non serve ripetere.';
 const rimasto = (submitter: HTMLElement | null) =>
   `Salvato com’era quando hai premuto «${submitter?.textContent?.trim() || 'Invia'}». Quello che hai scritto dopo è ancora qui.`;
+const giaAggiunto =
+  'Aggiunto com’era quando hai premuto: è già in elenco. Quello che hai scritto dopo è ancora qui, riportalo nella sua voce.';
 const ARRIVATA =
   'La consegna era arrivata. Quello che hai scritto dopo non è stato salvato: copialo da qui.';
 
@@ -125,8 +127,17 @@ export function invio(form: HTMLFormElement, prima?: SubmitFunction) {
       codice.chiusa();
       inAttesa = '';
       avvisi.delete(form);
-      if (testi() !== inviato) avvisi.set(form, { testo: rimasto(submitter) });
-      else if (!form.hasAttribute('data-tieni')) HTMLFormElement.prototype.reset.call(form);
+      const cambiato = testi() !== inviato;
+      if (form.hasAttribute('data-tieni')) {
+        if (cambiato) avvisi.set(form, { testo: rimasto(submitter) });
+      } else if (cambiato) {
+        // Ciò che è già in elenco si toglie: ripremendo non se ne crea un secondo uguale.
+        const mandati = JSON.parse(inviato) as [string, string][];
+        campiTesto(form).forEach((el, i) => {
+          if (mandati[i]?.[0] === el.name && mandati[i][1] === el.value) el.value = el.defaultValue;
+        });
+        avvisi.set(form, { testo: giaAggiunto });
+      } else HTMLFormElement.prototype.reset.call(form);
       if (foto)
         form.querySelectorAll<HTMLInputElement>('input[type=file]').forEach((f) => (f.value = ''));
     };
@@ -515,8 +526,15 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
         inAttesa = '';
         codice.chiusa();
         avvisi.delete(form);
-        if (foto() === inviato) o.scrivi(o.server());
-        else avvisi.set(form, { nome: o.nome, testo: rimasto(submitter) });
+        if (foto() === inviato) return o.scrivi(o.server());
+        // Come sopra: resta solo ciò che è stato scritto dopo.
+        const mandato = JSON.parse(inviato) as T,
+          vuoto = o.server(),
+          ora = { ...o.leggi() };
+        for (const k in ora)
+          if (JSON.stringify(ora[k]) === JSON.stringify(mandato[k])) ora[k] = vuoto[k];
+        o.scrivi(ora);
+        avvisi.set(form, { nome: o.nome, testo: giaAggiunto });
       };
       if (fresca) return concludi();
       inAttesa = inviato;
