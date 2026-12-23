@@ -7,12 +7,12 @@
   let { m, r }: { m: Corso['items'][number] | null; r: Corso } = $props();
   const server = () => ({
     nome: m?.nome ?? '',
-    quantita: String(m?.quantita ?? 1),
+    quantita: String(m?.quantita ?? 1).replace('.', ','),
     base: m?.base ?? 'in_tutto',
     natura: m?.riutilizzabile ? 'riutilizzabile' : m?.di_recupero ? 'di_recupero' : 'monouso',
     da_casa: m?.da_casa ?? false,
     link: m?.link ?? '',
-    costo: String(m?.costo_unitario ?? ''),
+    costo: String(m?.costo_unitario ?? '').replace('.', ','),
   });
   let v = $state(untrack(server));
 </script>

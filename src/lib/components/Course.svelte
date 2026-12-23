@@ -156,6 +156,18 @@
           {revision ? 'Consegno di nuovo' : next.button}
         </button>
       </form>
+    {:else if next?.key === 'abstract' && r.editable}
+      <div class="panel form">
+        {#if r.rows.some((x) => x.tipo === 'abstract')}<p>
+            I Responsabili ti hanno chiesto di correggere l’abstract. Prima sistema quello e consegnalo
+            di nuovo. Poi qui torna il pulsante per consegnare la Scheda di Corso. Intanto puoi
+            continuare a scrivere.
+          </p>{:else}<p>
+            Prima si consegna l’abstract. Poi qui compare il pulsante per consegnare la Scheda di Corso.
+            Intanto puoi cominciare a scrivere.
+          </p>{/if}
+        <a href="/?v=scheda">Vai all’abstract →</a>
+      </div>
     {/if}
   {:else}
     {@const b = r.limit}

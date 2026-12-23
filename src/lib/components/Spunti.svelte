@@ -38,7 +38,20 @@
   const card = $derived(cards.find((c) => c.id === current));
   function open(id: string) {
     current = id;
-    if (!dialog?.open) dialog?.showModal();
+    if (!dialog || dialog.open || dialog.hasAttribute('open')) return;
+    if (dialog.showModal) dialog.showModal();
+    else {
+      dialog.setAttribute('open', '');
+      dialog.classList.add('amano');
+    }
+  }
+  // Safari fino al 15.3 non conosce le finestre di dialogo: si aprono e si chiudono a mano.
+  function chiudi() {
+    if (dialog?.close) dialog.close();
+    else {
+      dialog?.removeAttribute('open');
+      dialog?.classList.remove('amano');
+    }
   }
 </script>
 
@@ -60,16 +73,14 @@
     bind:this={dialog}
     class="spdlg"
     onclick={(e) => {
-      if (e.target === dialog) dialog?.close();
+      if (e.target === dialog) chiudi();
     }}
   >
     {#if card}
       <div class="spin">
         <div class="sphead">
           <h3>{card.section.title}</h3>
-          <button type="button" class="spx" aria-label="Chiudi" onclick={() => dialog?.close()}>
-            ✕
-          </button>
+          <button type="button" class="spx" aria-label="Chiudi" onclick={chiudi}> ✕ </button>
         </div>
         <div class="spbody">{@html card.section.body}</div>
         <div class="spfoot">
@@ -86,6 +97,18 @@
 {/if}
 
 <style>
+  .spdlg:not([open]) {
+    display: none;
+  }
+  .spdlg:global(.amano) {
+    position: fixed;
+    inset: 5vh 4vw auto;
+    z-index: 100;
+    max-height: 90vh;
+    overflow: auto;
+    background: #fff;
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
+  }
   .spbar {
     display: flex;
     flex-wrap: wrap;

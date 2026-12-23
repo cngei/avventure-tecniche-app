@@ -1,17 +1,62 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { invio } from '../forms';
+  import { riduci } from '../foto';
   import type { Dashboard } from '../server/dashboard';
   import { norm, properCase, roleLabel } from '../domain';
   import Contacts from './Contacts.svelte';
   let { a }: { a: Dashboard } = $props();
   let q = $state('');
   const own = $derived(a.directory.find((r) => r.user_id === a.p.user_id));
+  type Riga = 'perche' | 'posso' | 'cerco';
+  const RIGHE: [Riga, string][] = [
+    ['perche', 'Perché ho detto sì'],
+    ['posso', 'Dove posso dare una mano'],
+    ['cerco', 'Dove ho bisogno di aiuto'],
+  ];
+  // Un «a capo» si scrive in modi diversi nel campo e nel database: per confrontarli diventano uguali.
+  const pulita = (t: string | null | undefined) => (t ?? '').replace(/\r\n?/g, '\n').trim();
+  const salvata = (k: Riga) => pulita(own?.[k]);
+  const tutte = () => ({ perche: salvata('perche'), posso: salvata('posso'), cerco: salvata('cerco') });
   // I campi appartengono a chi scrive: un aggiornamento della pagina non li tocca.
-  let mia = $state(
-    untrack(() => ({ perche: own?.perche ?? '', posso: own?.posso ?? '', cerco: own?.cerco ?? '' })),
-  );
+  let mia = $state(untrack(tutte));
+  // Il testo del server da cui è partita ogni riga: serve ad accorgersi di un altro dispositivo.
+  let prima = $state(untrack(tutte));
+  // Ciò che questa pagina ha inviato e non ha ancora ritrovato: se la risposta si perde resta roba nostra.
+  const inviate: Record<Riga, string[]> = { perche: [], posso: [], cerco: [] };
+  const altrove = (k: Riga) => {
+    const adesso = salvata(k);
+    return adesso !== prima[k] && adesso !== pulita(mia[k]) ? adesso : null;
+  };
+  $effect(() => {
+    const adesso = tutte();
+    // Dopo che il modulo ha confrontato ciò che ha inviato con ciò che c'è scritto.
+    const t = setTimeout(() => {
+      for (const [k] of RIGHE) {
+        const nostra = inviate[k].lastIndexOf(adesso[k]);
+        if (nostra >= 0) inviate[k].splice(0, nostra + 1);
+        if (nostra >= 0 || pulita(mia[k]) === adesso[k]) prima[k] = adesso[k];
+        else if (pulita(mia[k]) === prima[k]) mia[k] = prima[k] = adesso[k];
+      }
+    });
+    return () => clearTimeout(t);
+  });
   const full = $derived(a.view === 'equipaggio');
+  async function conFoto({ formData, cancel }: { formData: FormData; cancel: () => void }) {
+    for (const [k] of RIGHE) {
+      for (const t of [prima[k], ...inviate[k]]) formData.append('versione_' + k, t);
+      const testo = pulita(mia[k]);
+      if (testo !== prima[k]) inviate[k] = [...inviate[k].slice(-9), testo];
+    }
+    const foto = formData.get('foto');
+    if (!(foto instanceof File) || !foto.size) return;
+    const ridotta = await riduci(foto);
+    if (ridotta.size <= 5 * 1024 * 1024) return void formData.set('foto', ridotta);
+    cancel();
+    alert(
+      'Questa foto è troppo grande e il browser non riesce a rimpicciolirla. Scegline un’altra e premi di nuovo «Salva carta»: anche le tre righe non sono ancora salvate.',
+    );
+  }
   const twins = [
     ['ER5', 'AV1', 'Pionierismo'],
     ['ER3', 'AV5', 'Fuochismo'],
@@ -29,40 +74,45 @@
       <Contacts p={a.p} /><button class="btn" name="action" value="profile">Aggiorna</button>
     </form>
   </details>
-  <form class="panel form" method="post" use:invio data-tieni enctype="multipart/form-data">
+  <form class="panel form" method="post" use:invio={conFoto} data-tieni enctype="multipart/form-data">
     <input type="hidden" name="action" value="bio" />
 
     <label>
-      Foto · JPG, PNG o WebP fino a 5 MB<input
-        type="file"
-        name="foto"
-        accept="image/jpeg,image/webp,image/png"
-      />
+      Foto · JPG, PNG o WebP<input type="file" name="foto" accept="image/jpeg,image/webp,image/png" />
     </label>
     <div class="row">
-      <label>
-        Perché ho detto sì<textarea maxlength="400" name="perche" bind:value={mia.perche}></textarea>
-      </label>
-      <label>
-        Dove posso dare una mano<textarea maxlength="400" name="posso" bind:value={mia.posso}></textarea>
-      </label>
-      <label>
-        Dove ho bisogno di aiuto<textarea maxlength="400" name="cerco" bind:value={mia.cerco}></textarea>
-      </label>
+      {#each RIGHE as [k, nome] (k)}
+        <label>
+          {nome}<textarea maxlength="400" name={k} bind:value={mia[k]}></textarea>
+        </label>
+      {/each}
     </div>
+    {#each RIGHE.filter(([k]) => altrove(k) !== null) as [k, nome] (k)}
+      <div class="row" role="group" aria-label={nome}>
+        <p class="warning">«{nome}»: su un altro dispositivo c’è scritto «{altrove(k) || 'niente'}».</p>
+        <button type="button" class="btn alt sm" onclick={() => (mia[k] = prima[k] = salvata(k))}>
+          Tengo quello
+        </button>
+        <button type="button" class="btn alt sm" onclick={() => (prima[k] = salvata(k))}>
+          Tengo quello che vedo qui
+        </button>
+      </div>
+    {/each}
     <div class="row">
-      <button class="btn sm">Salva carta</button>{#if own?.photo}<button
+      <button class="btn sm">
+        Salva carta
+      </button>{#if own?.photo}<!-- Mai «remove»: coprirebbe form.remove(), e la pagina non riuscirebbe più a chiudere il modulo. --><button
           class="btn alt sm"
-          name="remove"
+          name="togli_foto"
         >
           Togli foto
         </button>{/if}
     </div>
   </form>
   <p class="note">
-    È come ti presenti agli altri nell’equipaggio: una foto e tre righe. Si salva da sola e puoi
-    cambiarla quando vuoi: foto, tre righe e anche i tuoi dati. L’email è quella con cui hai fatto
-    l’accesso e non si cambia da qui.
+    È come ti presenti agli altri nell’equipaggio: una foto e tre righe. Non si salva da sola: premi
+    «Salva carta». Puoi cambiarla quando vuoi: foto, tre righe e anche i tuoi dati. L’email è quella con
+    cui hai fatto l’accesso e non si cambia da qui.
   </p>
   <a href="/?v=equipaggio">Guarda chi c’è a bordo →</a>
 {:else}
