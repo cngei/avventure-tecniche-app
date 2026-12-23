@@ -184,7 +184,7 @@
     </label>
     {#if r.editable && (d.cosa?.trim().length ?? 0) > COSA_CONSIGLIATI}<p class="warning" role="status">
         Più lungo di {COSA_CONSIGLIATI} caratteri: puoi salvarlo e consegnarlo, ma sulla carta stampata per
-        le pattuglie il testo si rimpicciolisce. Prova ad accorciarlo.
+        le pattuglie il testo si rimpicciolisce e, se è troppo lungo, si interrompe. Prova ad accorciarlo.
       </p>{/if}
     {@render help(
       'È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, circa 130 caratteri in tutto, niente gergo tecnico.',
@@ -282,7 +282,7 @@
     )}
     <h3>8 · Etichette · scegline tre, la prima è la principale</h3>
     {@render help(
-      "Le etichette sono stampate sulla carta del tuo corso. Le pattuglie le usano per trovare corsi che stanno bene insieme: per esempio, tre corsi che hanno tutti «Raccontare». Scegli solo quelle che i ragazzi riconoscerebbero alla fine della giornata. Se metti un'etichetta perché suona bene, la pattuglia cercherà nel corso una cosa che non c'è. Spunta per prima l'etichetta che descrive meglio il corso: nella Missione di Pattuglia conta di più delle altre due.",
+      "Le etichette sono stampate sulla carta del tuo corso. Le pattuglie le usano per trovare corsi che stanno bene insieme: per esempio, tre corsi che hanno tutti «Raccontare». Scegli solo quelle che i ragazzi riconoscerebbero alla fine della giornata. Se metti un'etichetta perché suona bene, la pattuglia cercherà nel corso una cosa che non c'è. Spunta per prima l'etichetta che descrive meglio il corso: nell’Impresa di Pattuglia conta di più delle altre due.",
     )}
     <p class="note">
       Scegli un’etichetta se, nel tuo corso, la pattuglia fa davvero quello che c’è scritto accanto. Ne
@@ -345,6 +345,9 @@
           {row ? 'Consegno di nuovo' : 'Consegno l’abstract'}
         </button>
       </div>
+      {#if c.principale_candidate?.length}<p class="warning">
+          Prima di consegnare conferma la specialità principale: la trovi in cima alla pagina.
+        </p>{/if}
       <p class="note">
         Dopo la consegna potrai modificare l’abstract solo se i Responsabili chiedono una revisione.
       </p>

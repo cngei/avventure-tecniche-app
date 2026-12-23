@@ -61,7 +61,8 @@ export async function question(tx: Tx, p: Profile, action: string, f: FormData) 
     .innerJoin(corsi, eq(corsi.codice, domande.corso))
     .where(eq(domande.id, id))
     .for('update', { of: domande });
-  if (!row || !scope(p, row.c) || row.q.stato === 'risposta') error(403);
+  if (!row || !scope(p, row.c)) error(403);
+  if (row.q.stato === 'risposta') error(409, 'Un’altra persona ha già risposto a questa domanda');
   if (action === 'vote' && p.ruolo !== 'settore') {
     const removed = await tx
       .delete(votes)
@@ -70,7 +71,9 @@ export async function question(tx: Tx, p: Profile, action: string, f: FormData) 
     if (!removed.length) await tx.insert(votes).values({ domanda: id, user_id: p.user_id });
     return;
   }
-  if (p.ruolo !== 'admin' && !(p.ruolo === 'ambito' && row.q.stato === 'aperta')) error(403);
+  if (p.ruolo === 'ambito' && row.q.stato !== 'aperta')
+    error(409, 'Questa domanda è già passata ai Responsabili di Area');
+  if (p.ruolo !== 'admin' && p.ruolo !== 'ambito') error(403);
   if (action === 'escalate' && row.q.stato === 'aperta') {
     await tx
       .update(domande)

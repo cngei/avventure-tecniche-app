@@ -1,3 +1,4 @@
+import './compat';
 import { tick } from 'svelte';
 import { writable } from 'svelte/store';
 import { deserialize } from '$app/forms';
@@ -8,7 +9,12 @@ type Dati = Pick<PageData, 'app' | 'pending'>;
  * I dati della pagina dopo un salvataggio. Non si usa refreshAll di SvelteKit: se la rete cade
  * proprio in quel momento sostituisce la pagina con un errore, e con lei i moduli aperti.
  */
-export const freschi = writable<{ href: string; dati: Dati } | null>(null);
+export const freschi = writable<{ pagina: string; dati: Dati } | null>(null);
+/** La pagina senza l'ancora: toccare una voce dell'indice (#section-1) non cambia i dati da mostrare. */
+export const paginaDi = (url: { pathname: string; search: string }) => url.pathname + url.search;
+
+/** Di chi è questa pagina. Ogni invio lo dice: se nello stesso browser è entrato un altro account il server si ferma. */
+export const persona = { id: '' };
 
 let ultimo = 0;
 let attese: (() => void)[] = [];
@@ -32,11 +38,12 @@ async function senzaPerdereIlCursore(cambia: () => void) {
 /** Vero se la pagina ora mostra i dati nuovi. Altrimenti resta com'è e si riprova da soli. */
 export async function aggiorna(): Promise<boolean> {
   clearTimeout(riprova);
-  const { href } = location;
+  const pagina = paginaDi(location);
   try {
     const body = new FormData();
     body.set('action', 'aggiorna');
-    const risposta = await fetch(href, {
+    body.set('chi', persona.id);
+    const risposta = await fetch(pagina, {
       method: 'POST',
       body,
       cache: 'no-store',
@@ -45,11 +52,11 @@ export async function aggiorna(): Promise<boolean> {
     });
     const esito = deserialize<{ quando: number; dati: Dati }, never>(await risposta.text());
     if (esito.type !== 'success' || !esito.data) throw Error('Dati non disponibili');
-    if (href !== location.href) return false;
+    if (pagina !== paginaDi(location)) return false;
     // Due aggiornamenti possono arrivare in ordine inverso: vale il più recente.
     if (esito.data.quando >= ultimo) {
       ultimo = esito.data.quando;
-      await senzaPerdereIlCursore(() => freschi.set({ href, dati: esito.data!.dati }));
+      await senzaPerdereIlCursore(() => freschi.set({ pagina, dati: esito.data!.dati }));
     }
     const pronte = attese;
     attese = [];
@@ -57,7 +64,7 @@ export async function aggiorna(): Promise<boolean> {
     return true;
   } catch {
     clearTimeout(riprova);
-    riprova = setTimeout(() => href === location.href && void aggiorna(), 5000);
+    riprova = setTimeout(() => pagina === paginaDi(location) && void aggiorna(), 5000);
     return false;
   }
 }

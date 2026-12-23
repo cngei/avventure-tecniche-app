@@ -2,6 +2,7 @@
 // Una per finestra: nessuna finestra tocca quella di un'altra. Legata all'utente, si cancella
 // quando il server conferma, con «Esci», se entra un altro utente e comunque dopo una settimana.
 // Mai per i dati dei Capi Corso.
+import './compat';
 export type Bozza = { chiave: string; quando: number; stato: unknown };
 const PREFISSO = 'at_bozza:';
 const ENTRATO = 'at_entrato';

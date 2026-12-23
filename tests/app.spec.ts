@@ -43,6 +43,10 @@ test('pending user, protected documents, self-assignment, logout and expiry', as
   await page.getByLabel('Sezione').fill('Roma');
   await page.getByLabel('Telefono').fill('123456');
   await page.locator('[name=assignment]').selectOption('AV1');
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('non puoi cambiarlo da solo');
+    void d.accept();
+  });
   await page.getByText('Conferma').click();
   await expect(page.locator('.lv')).toContainText('AV1');
   await page.getByRole('button', { name: 'Esci', exact: true }).click();
@@ -145,7 +149,7 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
       'base64',
     ),
   });
-  await page.getByText('Salva carta').click();
+  await page.getByRole('button', { name: 'Salva carta' }).click();
   await expect(page.getByText('Immagine non valida')).toBeVisible();
   const photo = await sharp({ create: { width: 20, height: 20, channels: 3, background: 'red' } })
     .png()
@@ -153,7 +157,7 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
   await page
     .locator('[name=foto]')
     .setInputFiles({ name: 'valid.png', mimeType: 'image/png', buffer: photo });
-  await page.getByText('Salva carta').click();
+  await page.getByRole('button', { name: 'Salva carta' }).click();
   const img = page.locator('img[src^="/foto/"]').first();
   await expect(img).toBeVisible();
   const path = await img.getAttribute('src');
@@ -1214,4 +1218,605 @@ test('seconda rilettura, il resto: quantità, consegna in coda, doppioni, «Esci
   await altra.locator('[name=cosa]').fill('Chiamare Ada al 0000000');
   await expect(barra(altra)).toContainText('Non chiudere questa pagina');
   expect(await bozze(altra)).toEqual([]);
+});
+
+test('ostile 3 e 5: chi cambia pagina è avvisato, anche nei moduli che non si salvano da soli', async ({
+  page,
+}) => {
+  const viste: string[] = [];
+  let rispondi = false;
+  page.on('dialog', (d) => {
+    viste.push(d.message());
+    void (rispondi ? d.accept() : d.dismiss());
+  });
+  await login(page, 'maestro');
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  await expect(page.getByText('premi «Salva carta»')).toBeVisible();
+  // Aprire e chiudere senza scrivere non chiede niente.
+  await page.getByRole('link', { name: 'Guarda chi c’è a bordo' }).click();
+  await expect(page.getByRole('heading', { name: 'L’equipaggio' })).toBeVisible();
+  expect(viste).toEqual([]);
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  await page.locator('[name=perche]').fill('Tre righe importanti.');
+  await page.getByRole('link', { name: 'Guarda chi c’è a bordo' }).click();
+  await expect.poll(() => viste.length).toBe(1);
+  await expect(page.locator('[name=perche]')).toHaveValue('Tre righe importanti.');
+  // Salvata, non chiede più niente.
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  await expect(page.locator('.toast')).toContainText('Salvato');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('link', { name: 'Guarda chi c’è a bordo' }).click();
+  await expect(page.getByText('Tre righe importanti.')).toBeVisible();
+  expect(viste.length).toBe(1);
+  await page.goto('/?v=domande', { waitUntil: 'networkidle' });
+  await page.locator('textarea[name=testo]').fill('Una domanda lunga, non ancora pubblicata.');
+  await page.locator('a.brand').click();
+  await expect.poll(() => viste.length).toBe(2);
+  // «Esci» annullato lascia tutto com'era.
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await expect.poll(() => viste.length).toBe(3);
+  await expect(page.locator('textarea[name=testo]')).toHaveValue(/Una domanda lunga/);
+  await page.locator('textarea[name=testo]').fill('');
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await page.locator('form:has-text("+ Aggiungi un Capo Corso") [name=nome]').fill('Capo da aggiungere');
+  await page.locator('a.brand').click();
+  await expect.poll(() => viste.length).toBe(4);
+  rispondi = true;
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await expect(page.getByText('Accedi con CNGEI')).toBeVisible();
+  expect(viste.length).toBe(5);
+});
+test('ostile 4: una foto grande del telefono si salva insieme alle tre righe', async ({ page }) => {
+  test.setTimeout(60000);
+  await login(page, 'maestro');
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  const lato = 2900;
+  const rumore = Buffer.from(Array.from({ length: lato * lato * 3 }, () => Math.random() * 256));
+  const foto = await sharp(rumore, { raw: { width: lato, height: lato, channels: 3 } })
+    .jpeg({ quality: 98 })
+    .toBuffer();
+  expect(foto.length).toBeGreaterThan(8_000_000);
+  await page
+    .locator('[name=foto]')
+    .setInputFiles({ name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: foto });
+  await page.locator('[name=posso]').fill('Con la foto grande.');
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  await expect(page.getByAltText('La mia foto')).toBeVisible({ timeout: 20000 });
+  const { rows } = await db.query(
+    "select foto_path from equipaggio_profilo where posso='Con la foto grande.'",
+  );
+  expect(rows[0].foto_path).toMatch(/jpg$/);
+});
+test('ostile 11: Safari vecchio apre l’abstract, salva e mostra le voci nuove', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (Crypto.prototype as Partial<Crypto>).randomUUID;
+    delete (AbortSignal as Partial<typeof AbortSignal>).timeout;
+    delete (HTMLFormElement.prototype as Partial<HTMLFormElement>).requestSubmit;
+    Object.defineProperty(navigator, 'locks', { value: undefined });
+    // Prima di Safari 16.4 il pulsante premuto non entra nei dati, prima del 15.4 non si sa qual è.
+    const Nativa = window.FormData;
+    window.FormData = new Proxy(Nativa, {
+      construct: (F, [modulo], nuovo) => Reflect.construct(F, modulo ? [modulo] : [], nuovo),
+    });
+    Reflect.deleteProperty(SubmitEvent.prototype, 'submitter');
+  });
+  const errori: string[] = [];
+  page.on('pageerror', (e) => errori.push(e.message));
+  await schedaPulita(page);
+  await page.locator('[name=output]').fill('Scritto da un iPad vecchio.');
+  await expect
+    .poll(
+      async () =>
+        (await db.query("select dati->>'output' as o from schede where corso='ER1'")).rows[0]?.o,
+    )
+    .toBe('Scritto da un iPad vecchio.');
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  await page.getByText('+ Aggiungi un momento · mattino').click();
+  await expect(page.locator('summary').filter({ hasText: 'Nuovo momento' }).first()).toBeVisible();
+  expect(errori).toEqual([]);
+});
+test('ostile 12: corso già preso, avviso che resta ed elenco aggiornato; caratteri invisibili tolti', async ({
+  page,
+}) => {
+  await db.query(
+    "update profili set corso=null, approvato=false, ruolo=null where email='pending@example.org'",
+  );
+  await db.query("update profili set corso=null where corso='AV1'");
+  page.on('dialog', (d) => void d.accept());
+  await login(page, 'pending');
+  await page.getByLabel('Nome', { exact: true }).fill('Ada');
+  await page.getByLabel('Cognome').fill('Test');
+  await page.getByLabel('Sezione').fill('Roma');
+  await page.getByLabel('Telefono').fill('123456');
+  await page.locator('[name=assignment]').selectOption('AV1');
+  await db.query(
+    `insert into profili(email,ruolo,approvato,corso,nome) values('primo@example.org','maestro',true,'AV1','Primo')`,
+  );
+  await page.getByText('Conferma').click();
+  await expect(barra(page)).toContainText('Corso già assegnato');
+  await expect(page.locator('option[value=AV1]')).toBeDisabled();
+  await page.waitForTimeout(5000);
+  await expect(barra(page)).toContainText('Corso già assegnato');
+  await db.query("delete from profili where email='primo@example.org'");
+  await page.context().clearCookies();
+  await login(page, 'maestro');
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  await page.locator('[name=cerco]').fill('Testo\0 incollato');
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  await expect
+    .poll(async () => (await db.query('select cerco from equipaggio_profilo')).rows.map((r) => r.cerco))
+    .toContain('Testo incollato');
+});
+
+test('killer 1 e 3: scelto il corso si va dove si vuole, e un corso perso non diventa un’attesa', async ({
+  page,
+}) => {
+  await db.query(
+    "update profili set corso=null, approvato=false, ruolo=null, telefono=null where email='pending@example.org'",
+  );
+  await db.query("update profili set corso=null where corso='AV1'");
+  page.on('dialog', (d) => void d.accept());
+  await login(page, 'pending');
+  await page.getByLabel('Nome', { exact: true }).fill('Ada');
+  await page.getByLabel('Cognome').fill('Test');
+  await page.getByLabel('Sezione').fill('Roma');
+  await page.getByLabel('Telefono').fill('123456');
+  await page.locator('[name=assignment]').selectOption('AV1');
+  await db.query(
+    `insert into profili(email,ruolo,approvato,corso,nome) values('primo@example.org','maestro',true,'AV1','Primo')`,
+  );
+  await page.getByText('Conferma').click();
+  await expect(page.locator('option[value=AV1]')).toBeDisabled();
+  await page.getByText('Conferma').click();
+  await expect(barra(page)).toContainText('Corso già assegnato: scegline un altro');
+  await expect(page.getByText('Richiesta inviata')).toHaveCount(0);
+  await db.query("delete from profili where email='primo@example.org'");
+  await page.reload({ waitUntil: 'networkidle' });
+  if (await page.getByLabel('Nome', { exact: true }).count()) {
+    await page.getByLabel('Nome', { exact: true }).fill('Ada');
+    await page.getByLabel('Cognome').fill('Test');
+    await page.getByLabel('Sezione').fill('Roma');
+    await page.getByLabel('Telefono').fill('123456');
+  }
+  await page.locator('[name=assignment]').selectOption('AV1');
+  await page.getByText('Conferma').click();
+  await expect(page.locator('.lv')).toContainText('AV1');
+  // Dal menu, senza ricaricare: prima tornava «Benvenuto a bordo».
+  await page.getByRole('button', { name: /Il diario di bordo/ }).click();
+  await page.locator('.ngm').getByRole('link', { name: 'L’abstract' }).click();
+  await expect(page.locator('[name=titolo]')).toBeVisible();
+  await expect(page.locator('.lv')).toContainText('AV1');
+});
+test('killer 2 e 4: con la foto salvata si esce dalla carta, e ciò che si scrive durante l’invio resta', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await login(page, 'maestro');
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  const foto = await sharp({ create: { width: 4000, height: 3000, channels: 3, background: '#7a4' } })
+    .jpeg()
+    .toBuffer();
+  await page
+    .locator('[name=foto]')
+    .setInputFiles({ name: 'io.jpg', mimeType: 'image/jpeg', buffer: foto });
+  await page.locator('[name=posso]').fill('Prima');
+  // Si scrive ancora mentre il browser rimpicciolisce la foto.
+  await page.evaluate(() => {
+    const decodifica = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await new Promise((r) => setTimeout(r, 1500));
+      return decodifica.call(this);
+    };
+  });
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  await page.locator('[name=posso]').fill('Prima e dopo');
+  await expect(barra(page)).toContainText('è ancora qui', { timeout: 15000 });
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  await expect
+    .poll(async () => (await db.query('select posso from equipaggio_profilo')).rows.map((r) => r.posso))
+    .toContain('Prima e dopo');
+  await expect(page.getByAltText('La mia foto')).toBeVisible();
+  await expect(barra(page)).toHaveCount(0, { timeout: 10000 });
+  await page.getByRole('link', { name: 'Guarda chi c’è a bordo' }).click();
+  await expect(page.getByRole('heading', { name: 'L’equipaggio' })).toBeVisible();
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  await page.locator('a.brand').click();
+  await expect(page.locator('nav.nav')).toBeVisible();
+  await expect(page.locator('[name=perche]')).toHaveCount(0);
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Togli foto' }).click();
+  await expect(page.getByAltText('La mia foto')).toHaveCount(0);
+});
+test('terzo giro 1 e 5: l’indice della guida non riporta indietro la pagina', async ({ page }) => {
+  await db.query(`insert into documenti(slug,titolo,md) values
+    ('guida-capi','Guida','## Uno\nprimo\n## Due\nsecondo'),('guida-corso','Guida','## Uno\nprimo')
+    on conflict (slug) do update set md=excluded.md`);
+  await db.query("delete from consegne where corso='ER1'");
+  await db.query("delete from capi_corso where corso='ER1'");
+  await login(page, 'maestro');
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  const nuovo = page.locator('form').filter({ has: page.getByRole('button', { name: /Aggiungi/ }) });
+  await nuovo.locator('[name=nome]').fill('Pino');
+  await nuovo.getByRole('button', { name: /Aggiungi/ }).click();
+  const nomi = () =>
+    page.locator('[name=nome]').evaluateAll((x) => x.map((i) => (i as HTMLInputElement).value));
+  await expect.poll(nomi).toContain('Pino');
+  const indice = page.locator('nav.list a').first();
+  await indice.evaluate((a) => a.closest('details')?.setAttribute('open', ''));
+  await indice.click();
+  await expect(page).toHaveURL(/#section-/);
+  await page.waitForTimeout(300);
+  expect(await nomi()).toContain('Pino');
+  // Dopo il salto si continua ad aggiornare.
+  await nuovo.locator('[name=nome]').fill('Rosa');
+  await nuovo.getByRole('button', { name: /Aggiungi/ }).click();
+  await expect.poll(nomi).toContain('Rosa');
+  // Con l'abstract da correggere, «Il corso» spiega perché manca il pulsante.
+  await db.query(
+    "insert into consegne(corso,tipo,stato,nota) values('ER1','abstract','revisione','Titolo troppo lungo')",
+  );
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  await expect(page.getByText('ti hanno chiesto di correggere l’abstract')).toBeVisible();
+  await db.query("delete from consegne where corso='ER1'");
+  await db.query("delete from capi_corso where corso='ER1'");
+});
+test('terzo giro 2: senza requestSubmit il pulsante passato arriva fino al server', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (HTMLFormElement.prototype as Partial<HTMLFormElement>).requestSubmit;
+  });
+  await schedaPulita(page);
+  expect(
+    await page.evaluate(() => {
+      const f = document.createElement('form');
+      f.innerHTML = '<button name="action" value="deliver">Consegno</button>';
+      document.body.append(f);
+      let visto = '';
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        visto = (e.submitter as HTMLButtonElement | null)?.value ?? 'nessuno';
+      });
+      f.requestSubmit(f.querySelector('button'));
+      return visto;
+    }),
+  ).toBe('deliver');
+  // «Consegno» premuto mentre si sta ancora salvando parte appena il salvataggio è finito.
+  await db.query("insert into schede(corso,dati) values('ER1',$1)", [JSON.stringify(COMPLETA)]);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('[name=output]').fill('Scritto e consegnato di corsa.');
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
+  expect((await db.query("select dati->>'output' as o from schede where corso='ER1'")).rows[0].o).toBe(
+    'Scritto e consegnato di corsa.',
+  );
+});
+test('terzo giro 4: sul telefono l’avviso in basso non copre l’ultima riga', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await db.query(
+    "update profili set corso=null, approvato=false, ruolo=null where email='pending@example.org'",
+  );
+  await login(page, 'pending');
+  await page.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+  for (const nome of ['nome', 'cognome', 'sezione', 'telefono'])
+    await page.locator(`[name=${nome}]`).fill('1234567');
+  await page.getByText('Conferma').click();
+  await expect(barra(page)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const esci = await page.getByRole('button', { name: 'Esci', exact: true }).boundingBox();
+  const avviso = await page.locator('.avvisi').boundingBox();
+  expect(esci!.y + esci!.height).toBeLessThanOrEqual(avviso!.y);
+});
+const copiato = (page: Page) => barra(page).locator('textarea');
+async function consegnato(...corsi: string[]) {
+  for (const c of corsi)
+    await db.query(
+      `insert into consegne(corso,tipo,stato,giri) values($1,'abstract','consegnata',1)
+       on conflict(corso,tipo) do update set stato='consegnata',giri=1,nota=''`,
+      [c],
+    );
+}
+test('quarto giro 2 e 11: la nota di un Responsabile non sparisce se un altro ha già risposto', async ({
+  page,
+}) => {
+  await schedaPulita(page);
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await consegnato('ER1', 'AV1');
+  await login(page, 'admin');
+  await page.goto('/?v=cruscotto', { waitUntil: 'networkidle' });
+  const scheda = (c: string) => page.locator('article').filter({ hasText: c + ' · Abstract' });
+  const collega = async (c: string) =>
+    db.query("update consegne set stato='ok' where corso=$1 and tipo='abstract'", [c]);
+  await scheda('ER1').locator('[name=nota]').fill('Il titolo è troppo lungo');
+  await collega('ER1');
+  await scheda('ER1').getByText('Chiedi revisione').click();
+  await expect(barra(page)).toContainText('Questa consegna è già cambiata');
+  await expect(copiato(page)).toHaveValue('Il titolo è troppo lungo');
+  await barra(page).getByText('Fatto, chiudi').click();
+  await expect(barra(page)).toHaveCount(0);
+  // Senza nota resta almeno il motivo.
+  await consegnato('ER1');
+  await page.reload({ waitUntil: 'networkidle' });
+  await collega('ER1');
+  await scheda('ER1').getByText('Approva', { exact: true }).click();
+  await expect(barra(page)).toContainText('Questa consegna è già cambiata');
+  // 11: una nota mai inviata, mentre si approva un altro corso.
+  await consegnato('ER1');
+  await page.reload({ waitUntil: 'networkidle' });
+  await scheda('ER1').locator('[name=nota]').fill('Nota a metà');
+  await collega('ER1');
+  await scheda('AV1').getByText('Approva', { exact: true }).click();
+  await expect(copiato(page)).toHaveValue('Nota a metà');
+  // Un'approvazione normale non lascia avvisi.
+  await consegnato('ER1');
+  await page.reload({ waitUntil: 'networkidle' });
+  await scheda('ER1').locator('[name=nota]').fill('Bravo');
+  await scheda('ER1').getByText('Approva', { exact: true }).click();
+  await expect(page.getByText('Consegne da leggere · 0')).toBeVisible();
+  await expect(barra(page)).toHaveCount(0);
+  // Due risposte alla stessa domanda.
+  await db.query(
+    "insert into domande(corso,autore,testo,stato) select 'ER1',user_id,'Doppia risposta?','salita' from profili where email='maestro@example.org'",
+  );
+  await page.goto('/?v=domande', { waitUntil: 'networkidle' });
+  const domanda = page.locator('article').filter({ hasText: 'Doppia risposta?' });
+  await domanda.locator('[name=risposta]').fill('La mia risposta lunga');
+  await db.query(
+    "update domande set stato='risposta',risposta='Prima io' where testo='Doppia risposta?'",
+  );
+  await domanda.getByText('Rispondi', { exact: true }).click();
+  await expect(copiato(page)).toHaveValue('La mia risposta lunga');
+  await expect(barra(page)).toContainText('ha già risposto a questa domanda');
+  await db.query("delete from domande where testo='Doppia risposta?'");
+  await db.query("delete from consegne where corso in ('ER1','AV1')");
+});
+test('quarto giro 4: la carta aperta su due dispositivi non si cancella', async ({ page, browser }) => {
+  await db.query('delete from equipaggio_profilo');
+  const altro = await (await browser.newContext()).newPage();
+  for (const p of [page, altro]) {
+    await login(p, 'maestro');
+    await p.goto('/?v=carta', { waitUntil: 'networkidle' });
+  }
+  const riga = async (k: string) =>
+    (await db.query(`select perche,posso,cerco from equipaggio_profilo`)).rows[0]?.[k];
+  await page.locator('[name=perche]').fill('Scritto al computer');
+  await page.getByText('Salva carta', { exact: true }).click();
+  await expect.poll(() => riga('perche')).toBe('Scritto al computer');
+  await altro.locator('[name=cerco]').fill('Scritto al telefono');
+  await altro.getByText('Salva carta', { exact: true }).click();
+  await expect.poll(() => riga('cerco')).toBe('Scritto al telefono');
+  expect(await riga('perche')).toBe('Scritto al computer');
+  await expect(altro.locator('[name=perche]')).toHaveValue('Scritto al computer');
+  await expect(barra(altro)).toHaveCount(0);
+  // La stessa riga, cambiata in due modi: si chiede.
+  await altro.locator('[name=perche]').fill('Cambiato al telefono');
+  await altro.getByText('Salva carta', { exact: true }).click();
+  await expect.poll(() => riga('perche')).toBe('Cambiato al telefono');
+  await page.locator('[name=perche]').fill('Cambiato al computer');
+  await page.getByText('Salva carta', { exact: true }).click();
+  await expect(barra(page)).toContainText('su un altro dispositivo');
+  expect(await riga('perche')).toBe('Cambiato al telefono');
+  await expect(page.getByText('c’è scritto «Cambiato al telefono»')).toBeVisible();
+  await page.getByText('Tengo quello che vedo qui').click();
+  await page.getByText('Salva carta', { exact: true }).click();
+  await expect.poll(() => riga('perche')).toBe('Cambiato al computer');
+  expect(await riga('cerco')).toBe('Scritto al telefono');
+  await expect(barra(page)).toHaveCount(0);
+  // Si può svuotare una riga.
+  await page.locator('[name=perche]').fill('');
+  await page.getByText('Salva carta', { exact: true }).click();
+  await expect.poll(() => riga('perche')).toBe('');
+  // E uscire senza falsi avvisi.
+  await page.getByRole('link', { name: /Guarda chi c’è a bordo/ }).click();
+  await expect(page).toHaveURL(/equipaggio/);
+  await altro.context().close();
+});
+test('quarto giro 6: istanze, iscritti e titolo restano nei campi dopo il salvataggio', async ({
+  page,
+}) => {
+  await login(page, 'admin');
+  await page.goto('/?v=istanze', { waitUntil: 'networkidle' });
+  const card = page.locator('form.panel').filter({ hasText: 'ER1' });
+  await card.locator('[name=iscritti]').fill('480');
+  const iscritti = async () =>
+    (await db.query("select istanze,ragazzi_iscritti::int as i from corsi where codice='ER1'")).rows[0];
+  for (const n of ['4', '5']) {
+    await card.locator('[name=istanze]').fill(n);
+    await card.getByText('Salva', { exact: true }).click();
+    await expect.poll(iscritti).toEqual({ istanze: Number(n), i: 480 });
+    await page.waitForTimeout(400);
+    await expect(card.locator('[name=iscritti]')).toHaveValue('480');
+    await expect(card.locator('[name=istanze]')).toHaveValue(n);
+  }
+  await card.locator('[name=istanze]').fill('3');
+  await card.locator('[name=iscritti]').fill('');
+  await card.getByText('Salva', { exact: true }).click();
+  await expect.poll(iscritti).toEqual({ istanze: 3, i: null });
+  await page.goto('/?v=persone', { waitUntil: 'networkidle' });
+  const persona = page.locator('article').filter({ hasText: 'maestro@example.org' });
+  await persona.locator('[name=titolo]').fill('Capitano');
+  for (let i = 0; i < 2; i++) {
+    await persona.getByText('Salva titolo').click();
+    await page.waitForTimeout(500);
+    await expect(persona.locator('[name=titolo]')).toHaveValue('Capitano');
+  }
+  const titolo = "select titolo from profili where email='maestro@example.org'";
+  expect((await db.query(titolo)).rows[0].titolo).toBe('Capitano');
+  await db.query("update profili set titolo=null where email='maestro@example.org'");
+});
+test('quarto giro 7: con un altro account nello stesso browser la pagina vecchia non scrive', async ({
+  page,
+  context,
+}) => {
+  await schedaPulita(page);
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  const bozza = await context.newPage();
+  await bozza.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  const bruno = await context.newPage();
+  await bruno.goto('/', { waitUntil: 'networkidle' });
+  await bruno.getByRole('button', { name: 'Esci', exact: true }).click();
+  await login(bruno, 'ambito');
+  await page.locator('[name=perche]').fill('Sono Anna');
+  await page.getByText('Salva carta', { exact: true }).click();
+  await expect(barra(page)).toContainText('è entrato un altro account');
+  await expect(page.locator('[name=perche]')).toHaveValue('Sono Anna');
+  await bozza.locator('[name=output]').fill('Testo di Anna');
+  await expect(barra(bozza)).toContainText('è entrato un altro account');
+  expect((await db.query("select 1 from equipaggio_profilo where perche='Sono Anna'")).rowCount).toBe(0);
+  expect((await db.query("select 1 from schede where corso='ER1'")).rowCount).toBe(0);
+  // Anna rientra: tutto riparte.
+  await bruno.getByRole('button', { name: 'Esci', exact: true }).click();
+  await login(bruno, 'maestro');
+  await page.getByText('Salva carta', { exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (
+          await db.query(
+            "select email from equipaggio_profilo join profili using(user_id) where perche='Sono Anna'",
+          )
+        ).rows[0]?.email,
+    )
+    .toBe('maestro@example.org');
+  await expect.poll(async () => (await salvato())?.output, { timeout: 20000 }).toBe('Testo di Anna');
+});
+test('quarto giro 8, 10, 12 e 19: motivo del pulsante spento, 1.200 euro, rete lenta, Spunti', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).showModal;
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).close;
+  });
+  await schedaPulita(page);
+  await db.query("insert into schede(corso,dati) values('ER1',$1)", [JSON.stringify(COMPLETA)]);
+  await db.query("update corsi set principale_candidate=array['Natura','Altra'] where codice='ER1'");
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('button', { name: 'Consegno l’abstract' })).toBeDisabled();
+  await expect(page.getByText('Prima di consegnare conferma la specialità principale')).toBeVisible();
+  await db.query("update corsi set principale_candidate=null where codice='ER1'");
+  const errori: string[] = [];
+  page.on('pageerror', (e) => errori.push(e.message));
+  if (await page.locator('.spbar button').count()) {
+    await page.locator('.spbar button').first().click();
+    await expect(page.locator('dialog[open]')).toBeVisible();
+    await page.locator('.spx').click();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  }
+  expect(errori).toEqual([]);
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  const nuovo = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: '+ Aggiungi materiale' }) });
+  for (const [nome, costo, atteso] of [
+    ['Barca', '1.200', 1200],
+    ['Vela', '1.234,50', 1234.5],
+    ['Nodo', '1.5', 1.5],
+    ['Corda', '2,75', 2.75],
+  ] as const) {
+    await nuovo.locator('[name=nome]').fill(nome);
+    await nuovo.locator('[name=costo_unitario]').fill(costo);
+    await nuovo.getByRole('button').click();
+    await expect
+      .poll(
+        async () =>
+          (await db.query('select costo_unitario::float as c from materiali where nome=$1', [nome]))
+            .rows[0]?.c,
+      )
+      .toBe(atteso);
+    await expect(nuovo.locator('[name=nome]')).toHaveValue('');
+  }
+  await db.query("delete from materiali where corso='ER1'");
+  await page.goto('/?v=domande', { waitUntil: 'networkidle' });
+  await page.route('**/*', async (r) => {
+    if (r.request().method() === 'POST') await new Promise((f) => setTimeout(f, 3000));
+    await r.continue();
+  });
+  await page.locator('[name=testo]').fill('Domanda con rete lenta');
+  await page.getByText('Pubblica la domanda').click();
+  await expect(barra(page)).toContainText('Sto inviando');
+  await expect(page.locator('article').filter({ hasText: 'Domanda con rete lenta' })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(barra(page)).toHaveCount(0);
+  await db.query("delete from domande where testo='Domanda con rete lenta'");
+});
+test('quinto giro A: la carta con gli «a capo» e con una risposta persa si salva senza domande', async ({
+  page,
+}) => {
+  await db.query('delete from equipaggio_profilo');
+  await login(page, 'maestro');
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  const campo = page.locator('[name=perche]');
+  const salva = page.getByText('Salva carta', { exact: true });
+  const riga = async () => (await db.query('select perche from equipaggio_profilo')).rows[0]?.perche;
+  await campo.click();
+  await page.keyboard.type('Prima riga');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Seconda riga');
+  await salva.click();
+  await expect.poll(riga).toBe('Prima riga\nSeconda riga');
+  await page.waitForTimeout(500);
+  await expect(page.getByText('su un altro dispositivo')).toHaveCount(0);
+  await campo.press('Control+End');
+  await page.keyboard.type(' e altro');
+  await salva.click();
+  await expect.poll(riga).toBe('Prima riga\nSeconda riga e altro');
+  await expect(barra(page)).toHaveCount(0);
+  // Un testo salvato prima di questa versione, con gli «a capo» di allora.
+  await db.query("update equipaggio_profilo set perche=E'Uno\\r\\nDue'");
+  await page.reload({ waitUntil: 'networkidle' });
+  await campo.fill('Uno\nDue\nTre');
+  await salva.click();
+  await expect.poll(riga).toBe('Uno\nDue\nTre');
+  await expect(barra(page)).toHaveCount(0);
+  // La risposta si perde, si continua a scrivere e si salva ancora.
+  let persa = false;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST' || persa) return r.continue();
+    persa = true;
+    await r.fetch();
+    await r.abort();
+  });
+  await campo.fill('Primo invio');
+  await salva.click();
+  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await campo.fill('Primo invio, due parole');
+  await salva.click();
+  await page.waitForTimeout(800);
+  await expect(page.getByText('su un altro dispositivo')).toHaveCount(0);
+  if ((await riga()) !== 'Primo invio, due parole') await salva.click();
+  await expect.poll(riga).toBe('Primo invio, due parole');
+  await expect(page.getByText('su un altro dispositivo')).toHaveCount(0);
+  await expect(barra(page)).toHaveCount(0);
+  // 400 caratteri con molti «a capo» ci stanno.
+  const lungo = 'abc\n'.repeat(99) + 'abc';
+  await campo.fill(lungo);
+  await salva.click();
+  await expect.poll(riga).toBe(lungo);
+  await db.query('delete from equipaggio_profilo');
+});
+test('quinto giro A: con testi su più righe un altro dispositivo vero si vede ancora', async ({
+  page,
+  browser,
+}) => {
+  await db.query('delete from equipaggio_profilo');
+  await login(page, 'maestro');
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  const altro = await (await browser.newContext()).newPage();
+  await login(altro, 'maestro');
+  await altro.goto('/?v=carta', { waitUntil: 'networkidle' });
+  const riga = async () => (await db.query('select perche from equipaggio_profilo')).rows[0]?.perche;
+  await page.locator('[name=perche]').fill('Dal telefono\nriga due');
+  await page.getByText('Salva carta', { exact: true }).click();
+  await expect.poll(riga).toBe('Dal telefono\nriga due');
+  await altro.locator('[name=perche]').fill('Dal computer\nriga due');
+  await altro.getByText('Salva carta', { exact: true }).click();
+  await expect(altro.getByText('su un altro dispositivo').first()).toBeVisible();
+  expect(await riga()).toBe('Dal telefono\nriga due');
+  await expect(altro.locator('[name=perche]')).toHaveValue('Dal computer\nriga due');
+  await altro.getByText('Tengo quello che vedo qui').click();
+  await altro.getByText('Salva carta', { exact: true }).click();
+  await expect.poll(riga).toBe('Dal computer\nriga due');
+  await altro.waitForTimeout(500);
+  await expect(altro.getByText('su un altro dispositivo')).toHaveCount(0);
+  await altro.context().close();
+  await db.query('delete from equipaggio_profilo');
 });

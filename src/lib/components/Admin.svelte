@@ -39,7 +39,7 @@
           </span>
         </div>
         {#if a.p.ruolo === 'admin' && (p.ruolo || p.approvato)}
-          <form method="post" class="row" use:invio>
+          <form method="post" class="row" use:invio data-tieni>
             <input type="hidden" name="id" value={p.user_id} /><input
               type="hidden"
               name="action"

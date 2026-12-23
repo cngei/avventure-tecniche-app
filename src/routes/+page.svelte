@@ -1,20 +1,38 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { invio, navigazione } from '#lib/forms.ts';
+  import { daSalvare, invio, navigazione } from '#lib/forms.ts';
   import Avvisi from '#lib/components/Avvisi.svelte';
   import { untrack } from 'svelte';
   import { browser } from '$app/env';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { freschi } from '#lib/dati.ts';
+  import { freschi, paginaDi, persona } from '#lib/dati.ts';
   import { salvati } from '#lib/avvisi.ts';
   import { apriBozze, togliTutte } from '#lib/bozze.ts';
-  beforeNavigate(({ cancel, willUnload }) => {
+  const USCIRE = 'Ci sono modifiche non salvate. Uscire comunque?';
+  // Le copie si tolgono solo quando l'uscita è decisa: annullando devono restare.
+  let esce = false;
+  function esci(e: SubmitEvent) {
+    if (daSalvare() && !confirm(USCIRE)) return e.preventDefault();
+    esce = true;
+    togliTutte();
+  }
+  // Da soli il corso non si cambia più: meglio una domanda adesso.
+  function scelta({ formData, cancel }: { formData: FormData; cancel: () => void }) {
+    const c = pending?.courses.find((x) => x.codice === formData.get('assignment'));
     if (
-      document.querySelector('form[data-unsaved]') &&
-      (willUnload || !confirm('Ci sono modifiche non salvate. Uscire comunque?'))
+      c &&
+      !confirm(
+        `Hai scelto ${c.codice} · ${c.nome}. Da qui in poi non puoi cambiarlo da solo. È il tuo corso?`,
+      )
     )
-      return cancel();
+      cancel();
+  }
+  beforeNavigate(({ cancel, willUnload }) => {
+    // Vale una volta sola: se l'uscita poi si ferma, da qui si torna ad avvisare.
+    const decisa = esce;
+    esce = false;
+    if (!decisa && daSalvare() && (willUnload || !confirm(USCIRE))) return cancel();
     navigazione.attiva = !willUnload;
   });
   afterNavigate(() => {
@@ -31,7 +49,7 @@
   import Admin from '#lib/components/Admin.svelte';
   import Calendar from '#lib/components/Calendar.svelte';
   let { data, form }: PageProps = $props();
-  const dati = $derived($freschi?.href === page.url.href ? $freschi.dati : data);
+  const dati = $derived($freschi?.pagina === paginaDi(page.url) ? $freschi.dati : data);
   // Quando la pagina ricarica i suoi dati, quelli presi a parte sono superati.
   $effect.pre(() => {
     void data;
@@ -39,6 +57,9 @@
   });
   let app = $derived(dati.app);
   let pending = $derived(dati.pending);
+  $effect.pre(() => {
+    persona.id = app?.p.user_id ?? pending?.p.user_id ?? '';
+  });
   // Prima che i moduli si montino e cerchino le loro bozze.
   if (browser) untrack(() => apriBozze(app?.p.user_id ?? pending?.p.user_id));
   let menu = $state('');
@@ -131,7 +152,7 @@
           {#if pending.p.telefono}<p class="note">
               Richiesta inviata. Attendi l’assegnazione del ruolo oppure scegli un corso libero.
             </p>{/if}
-          <form method="post" class="form" use:invio data-tieni>
+          <form method="post" class="form" use:invio={scelta} data-tieni>
             <Contacts p={pending.p} />
             <label>
               Il tuo corso<select name="assignment">
@@ -144,7 +165,7 @@
             </label>
             <button class="btn" name="action" value="profile">Conferma</button>
           </form>{/if}
-        <form method="post" action="/auth/logout" onsubmit={togliTutte}>
+        <form method="post" action="/auth/logout" onsubmit={esci}>
           <button class="btn alt sm">Esci</button>
         </form>
       {:else}
@@ -175,7 +196,7 @@
         <div class="av">{app.p.corso ?? (app.p.nome?.[0] ?? '') + (app.p.cognome?.[0] ?? '')}</div>
         <div>
           <div class="lv">{app.p.ruolo?.toUpperCase()} {app.p.ambito ?? app.p.corso ?? ''}</div>
-          <form method="post" action="/auth/logout" onsubmit={togliTutte}><button>Esci</button></form>
+          <form method="post" action="/auth/logout" onsubmit={esci}><button>Esci</button></form>
         </div>
       </div>
       <nav class="nav">

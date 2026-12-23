@@ -38,7 +38,7 @@
     {@const hi = Math.max(lo, Math.min(16, Math.floor(daily / min)))}
     {@const ideal = Math.min(hi, Math.max(lo, Math.round(daily / ((min + max) / 2))))}
     {@const balanced = c.ragazzi_per_istanza >= min && c.ragazzi_per_istanza <= max}
-    <form method="post" class="panel form" use:invio>
+    <form method="post" class="panel form" use:invio data-tieni>
       <input type="hidden" name="corso" value={c.codice} />
       <h3>
         {c.codice} · {c.nome} ·

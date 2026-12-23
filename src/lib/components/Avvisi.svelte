@@ -32,10 +32,16 @@
       };
     });
   });
+  // L'avviso sta sopra la pagina: questo spazio in fondo permette di scorrere fino a ciò che coprirebbe.
+  let alto = $state(0);
+  $effect(() => {
+    document.body.style.paddingBottom = gruppi.length ? alto + 'px' : '';
+    return () => (document.body.style.paddingBottom = '');
+  });
 </script>
 
 {#if gruppi.length}
-  <aside class="avvisi" role="alert">
+  <aside class="avvisi" role="alert" bind:offsetHeight={alto}>
     {#each gruppi as g (g.chiave)}
       <div class="avviso">
         <p>
