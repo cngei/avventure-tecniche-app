@@ -6,6 +6,15 @@
     labelHelp,
     validLabels,
     checks,
+    chiedeBisogni,
+    BISOGNI_MAX,
+    BISOGNI_MIN,
+    BISOGNO_LUNGO,
+    capacitaTroppe,
+    CAPACITA_RIGA,
+    CAPACITA_RIGHE,
+    TESTO_MAX,
+    TITOLO_MAX,
     COSA_CONSIGLIATI,
     ETICHETTE_PER_CORSO,
     ZAINO_MAX,
@@ -17,7 +26,9 @@
   import type { Dashboard } from '../server/dashboard';
   let { a, r }: { a: Dashboard; r: NonNullable<Dashboard['course']> } = $props();
   const c = $derived(r.c),
-    principal = $derived(c.specialita[0] ?? '');
+    principal = $derived(c.specialita[0] ?? ''),
+    erranti = $derived(chiedeBisogni(c.ambito));
+  const righeBisogni = Array.from({ length: BISOGNI_MAX }, (_, i) => i);
   const row = $derived(r.rows.find((x) => x.tipo === 'abstract'));
   const proofList = $derived(a.proofs.filter((x) => x.specialita === principal && x.n >= 1 && x.n <= 3));
   const campi = ['titolo', 'cosa', 'output', 'capacita', 'portate', 'prova_note', 'fisico'] as const;
@@ -30,6 +41,7 @@
     tags: validLabels(r.sheet.etichette) as string[],
     linked: [...(r.sheet.specialita_collegate ?? [])].filter((x) => r.suggestions.includes(x)),
     questions: [0, 1, 2].map((i) => r.sheet.domande_livello?.[i] ?? ''),
+    bisogni: righeBisogni.map((i) => r.sheet.bisogni?.[i] ?? ''),
   });
   // I campi appartengono a chi scrive: dal server arrivano solo passando da scrivi().
   const inizio = untrack(server);
@@ -38,6 +50,7 @@
   let tags = $state(inizio.tags);
   let linked = $state(inizio.linked);
   let questions = $state(inizio.questions);
+  let bisogni = $state(inizio.bisogni);
   const leggi = () =>
     $state.snapshot({
       d: Object.fromEntries(campi.map((k) => [k, d[k] ?? ''])) as typeof inizio.d,
@@ -45,6 +58,7 @@
       tags,
       linked,
       questions,
+      bisogni,
     });
   function scrivi(x: typeof inizio) {
     d = { ...r.sheet, ...x.d };
@@ -53,6 +67,8 @@
     tags = validLabels(x.tags);
     linked = x.linked.filter((s) => r.suggestions.includes(s));
     questions = [...x.questions];
+    // Le bozze salvate prima di questo campo non ce l'hanno.
+    bisogni = righeBisogni.map((i) => x.bisogni?.[i] ?? r.sheet.bisogni?.[i] ?? '');
   }
   const proof = $derived(proofList.find((x) => x.n === n)?.testo ?? '');
   const draft = $derived({
@@ -61,9 +77,10 @@
     prova: proof,
     etichette: tags,
     domande_livello: questions,
+    bisogni,
   });
-  const criteria = $derived(checks(draft)),
-    ready = $derived(Object.values(checks(draft, false)).every(Boolean));
+  const criteria = $derived(checks(draft, true, erranti)),
+    ready = $derived(Object.values(checks(draft, false, erranti)).every(Boolean));
   const conflicts = $derived(a.courses.find((x) => x.codice === c.codice)?.collisions ?? []);
   const examples = $derived(esempiLivello[c.codice] ?? esempiGenerici);
   function toggle(values: string[], key: string, max: number) {
@@ -163,6 +180,9 @@
         placeholder="Un titolo per i ragazzi"
       />
     </label>
+    {#if r.editable && (d.titolo?.trim().length ?? 0) > TITOLO_MAX}<p class="warning" role="status">
+        Il titolo supera {TITOLO_MAX} caratteri. Puoi salvarlo, ma per consegnare va accorciato.
+      </p>{/if}
     {@render help(
       'Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».',
       '«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».',
@@ -188,6 +208,13 @@
         bind:value={d.output}
         placeholder="Che cosa sapranno fare alla fine? Almeno 30 caratteri"></textarea>
     </label>
+    {#if r.editable && Math.max(d.cosa?.trim().length ?? 0, d.output?.trim().length ?? 0) > TESTO_MAX}<p
+        class="warning"
+        role="status"
+      >
+        «Cosa si fa» o «Cosa si porta a casa» supera {TESTO_MAX} caratteri. Puoi salvare, ma per consegnare
+        va accorciato: i ragazzi non lo leggerebbero.
+      </p>{/if}
     {@render help(
       'Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.',
       '«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»',
@@ -244,6 +271,10 @@
         placeholder="Saper nuotare, camminare per diverse ore… Se non serve niente, scrivi «Niente»."
       ></textarea>
     </label>
+    {#if r.editable && capacitaTroppe(d.capacita)}<p class="warning" role="status">
+        Al massimo {CAPACITA_RIGHE} righe, di {CAPACITA_RIGA} caratteri ciascuna. Puoi salvare, ma per consegnare
+        va accorciato: qui i ragazzi leggono se possono partecipare, quindi deve starci tutto.
+      </p>{/if}
     {@render help(
       "Completa la frase «Per partecipare dovete…»: saper nuotare, camminare per diverse ore, accettare spazi stretti e buio. Solo ciò senza cui il corso non si può fare o non è sicuro, una cosa per riga, e niente oggetti: quelli vanno nello zaino, al campo 7. Se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Niente». Se non sai ancora cosa serve, lascia il campo vuoto e se ne parla con i Responsabili di Area. Quando vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.",
       '«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»',
@@ -305,6 +336,25 @@
         />
       </label>
     {/each}
+    {#if erranti}
+      <h3>10 · Di che cosa può aver bisogno la pattuglia · solo per i corsi Erranti</h3>
+      {@render help(
+        'Negli Erranti sei tu che vai dalla pattuglia. Scrivi da tre a cinque bisogni veri della vita al campo su cui, con questo corso, sai dare una mano. Nel catalogo la pattuglia ne sceglie fino a due, oppure ne scrive uno con parole sue. I Capi Corso partono da lì per preparare la giornata. Scrivi solo quello che il corso può fare davvero in sei ore: per la pattuglia è una promessa.',
+        'per Fuochismo: «Accendere il fuoco quando piove», «Consumare meno legna», «Organizzare i turni del fuoco».',
+      )}
+      <p class="note">
+        Almeno {BISOGNI_MIN}, uno per riga, al massimo {BISOGNO_LUNGO} caratteri ciascuno.
+      </p>
+      {#each righeBisogni as i}
+        <label>
+          Bisogno {i + 1}{i >= BISOGNI_MIN ? ' · facoltativo' : ''}<input
+            name="bisogno"
+            maxlength={BISOGNO_LUNGO}
+            bind:value={bisogni[i]}
+          />
+        </label>
+      {/each}
+    {/if}
     {#if r.editable}
       <p class="kicker">
         {Object.values(criteria).filter(Boolean).length}/{Object.keys(criteria).length} indicazioni rispettate
@@ -357,6 +407,12 @@
   <ol>
     {#each questions as q}<li>{q || '—'}</li>{/each}
   </ol>
+  {#if erranti}
+    <h3>Che cosa vi servirebbe davvero?</h3>
+    <ul>
+      {#each bisogni.filter((x) => x.trim()) as b}<li>{b}</li>{:else}<li>—</li>{/each}
+    </ul>
+  {/if}
 </section>
 
 <style>
