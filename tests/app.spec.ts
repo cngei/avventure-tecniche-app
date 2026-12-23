@@ -1031,6 +1031,11 @@ test('seconda rilettura 4: ciò che si scrive mentre «Aggiungi» è in viaggio 
   await page.locator('[name=note]').last().fill('Sa cucinare');
   await expect(barra(page)).toContainText('è ancora qui', { timeout: 15000 });
   await expect(page.locator('[name=note]').last()).toHaveValue('Sa cucinare');
+  // Ripremendo non nasce una seconda Ada: il nome, già in elenco, non è più nel modulo.
+  await expect(page.locator('[name=nome]').last()).toHaveValue('');
+  await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
+  await page.waitForTimeout(2500);
+  expect((await db.query("select 1 from capi_corso where corso='ER1'")).rowCount).toBe(1);
   await page.goto('/?v=corso', { waitUntil: 'networkidle' });
   const nome = page.getByLabel('Materiale', { exact: true }).last();
   await nome.fill('Corda');
@@ -1044,6 +1049,7 @@ test('seconda rilettura 4: ciò che si scrive mentre «Aggiungi» è in viaggio 
   await page.locator('[name=motivo]').fill('Per il fuoco serale');
   await expect(barra(page)).toContainText('è ancora qui', { timeout: 15000 });
   await expect(page.locator('[name=motivo]')).toHaveValue('Per il fuoco serale');
+  await expect(page.locator('[name=testo]')).toHaveValue('');
 });
 test('seconda rilettura 5: annullare «Elimina» non ferma il salvataggio', async ({ page }) => {
   await schedaPulita(page);
