@@ -116,7 +116,6 @@
       <ol>
         {#each r.sheet.domande_livello ?? [] as q}<li>{q}</li>{/each}
       </ol>
-      {#if r.sheet.bisogni?.length}<p>Bisogni della pattuglia: {r.sheet.bisogni.join(' · ')}</p>{/if}
     </details>
     <Spunti
       {a}
