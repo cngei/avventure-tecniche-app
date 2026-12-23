@@ -8,7 +8,9 @@ export const handle: Handle = async ({ event, resolve }) => {
     event.locals.profile = await session(event.cookies);
   }
   const response = await resolve(event);
-  response.headers.set('cache-control', 'private, no-store');
+  // Il catalogo pubblico è l'unica risposta che si può conservare: lo legge tutto il campo.
+  if (event.route.id !== '/catalogo-pubblico' || !response.ok)
+    response.headers.set('cache-control', 'private, no-store');
   response.headers.set('x-content-type-options', 'nosniff');
   response.headers.set('x-frame-options', 'DENY');
   response.headers.set('referrer-policy', 'same-origin');
