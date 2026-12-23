@@ -125,10 +125,7 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
       .locator('[name=domanda]')
       .nth(i)
       .fill('Sapete fare il passo ' + i + '?');
-  await expect(page.locator('[name=bisogno]')).toHaveCount(5);
-  await expect(page.getByRole('button', { name: 'Consegno l’abstract' })).toBeDisabled();
-  for (const [i, b] of ['Accendere quando piove', 'Meno legna', 'Turni del fuoco'].entries())
-    await page.locator('[name=bisogno]').nth(i).fill(b);
+  await expect(page.locator('[name=bisogno]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
   await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
   await page.reload();
@@ -256,10 +253,9 @@ test('review, resubmission, approval and restricted reopening', async ({ page })
   expect(feed.headers()['cache-control']).toBe('public, max-age=60');
   expect(feed.headers()['access-control-allow-origin']).toBe('*');
   const er1 = (await feed.json()).find((x: { corso: string }) => x.corso === 'ER1');
-  expect(er1).toMatchObject({
-    titolo: 'Il bosco',
-    bisogni: ['Accendere quando piove', 'Meno legna', 'Turni del fuoco'],
-  });
+  expect(er1.titolo).toBe('Il bosco');
+  // I bisogni li scrive la pattuglia, non il Maestro: nel catalogo non escono nemmeno se restano in una bozza vecchia.
+  expect(er1).not.toHaveProperty('bisogni');
   const reopen = { ...review, esito: 'riapri', giri: '2', nota: 'Un ultimo controllo' };
   expect((await postCourse(page, reopen)).status()).toBe(403);
   await page.getByRole('button', { name: 'Esci', exact: true }).click();
@@ -793,7 +789,6 @@ const COMPLETA = {
     'Lo sai fare senza carta?',
     'Sai insegnarlo a un altro?',
   ],
-  bisogni: ['Accendere quando piove', 'Meno legna', 'Turni del fuoco'],
 };
 test('punto 8: «Consegno» senza rete non spegne il salvataggio automatico', async ({ page }) => {
   await schedaPulita(page);

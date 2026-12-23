@@ -6,10 +6,6 @@
     labelHelp,
     validLabels,
     checks,
-    chiedeBisogni,
-    BISOGNI_MAX,
-    BISOGNI_MIN,
-    BISOGNO_LUNGO,
     capacitaTroppe,
     CAPACITA_RIGA,
     CAPACITA_RIGHE,
@@ -26,9 +22,7 @@
   import type { Dashboard } from '../server/dashboard';
   let { a, r }: { a: Dashboard; r: NonNullable<Dashboard['course']> } = $props();
   const c = $derived(r.c),
-    principal = $derived(c.specialita[0] ?? ''),
-    erranti = $derived(chiedeBisogni(c.ambito));
-  const righeBisogni = Array.from({ length: BISOGNI_MAX }, (_, i) => i);
+    principal = $derived(c.specialita[0] ?? '');
   const row = $derived(r.rows.find((x) => x.tipo === 'abstract'));
   const proofList = $derived(a.proofs.filter((x) => x.specialita === principal && x.n >= 1 && x.n <= 3));
   const campi = ['titolo', 'cosa', 'output', 'capacita', 'portate', 'prova_note', 'fisico'] as const;
@@ -41,7 +35,6 @@
     tags: validLabels(r.sheet.etichette) as string[],
     linked: [...(r.sheet.specialita_collegate ?? [])].filter((x) => r.suggestions.includes(x)),
     questions: [0, 1, 2].map((i) => r.sheet.domande_livello?.[i] ?? ''),
-    bisogni: righeBisogni.map((i) => r.sheet.bisogni?.[i] ?? ''),
   });
   // I campi appartengono a chi scrive: dal server arrivano solo passando da scrivi().
   const inizio = untrack(server);
@@ -50,7 +43,6 @@
   let tags = $state(inizio.tags);
   let linked = $state(inizio.linked);
   let questions = $state(inizio.questions);
-  let bisogni = $state(inizio.bisogni);
   const leggi = () =>
     $state.snapshot({
       d: Object.fromEntries(campi.map((k) => [k, d[k] ?? ''])) as typeof inizio.d,
@@ -58,7 +50,6 @@
       tags,
       linked,
       questions,
-      bisogni,
     });
   function scrivi(x: typeof inizio) {
     d = { ...r.sheet, ...x.d };
@@ -67,8 +58,6 @@
     tags = validLabels(x.tags);
     linked = x.linked.filter((s) => r.suggestions.includes(s));
     questions = [...x.questions];
-    // Le bozze salvate prima di questo campo non ce l'hanno.
-    bisogni = righeBisogni.map((i) => x.bisogni?.[i] ?? r.sheet.bisogni?.[i] ?? '');
   }
   const proof = $derived(proofList.find((x) => x.n === n)?.testo ?? '');
   const draft = $derived({
@@ -77,10 +66,9 @@
     prova: proof,
     etichette: tags,
     domande_livello: questions,
-    bisogni,
   });
-  const criteria = $derived(checks(draft, true, erranti)),
-    ready = $derived(Object.values(checks(draft, false, erranti)).every(Boolean));
+  const criteria = $derived(checks(draft)),
+    ready = $derived(Object.values(checks(draft, false)).every(Boolean));
   const conflicts = $derived(a.courses.find((x) => x.codice === c.codice)?.collisions ?? []);
   const examples = $derived(esempiLivello[c.codice] ?? esempiGenerici);
   function toggle(values: string[], key: string, max: number) {
@@ -336,25 +324,6 @@
         />
       </label>
     {/each}
-    {#if erranti}
-      <h3>10 · Di che cosa può aver bisogno la pattuglia · solo per i corsi Erranti</h3>
-      {@render help(
-        'Negli Erranti sei tu che vai dalla pattuglia. Scrivi da tre a cinque bisogni veri della vita al campo su cui, con questo corso, sai dare una mano. Nel catalogo la pattuglia ne sceglie fino a due, oppure ne scrive uno con parole sue. I Capi Corso partono da lì per preparare la giornata. Scrivi solo quello che il corso può fare davvero in sei ore: per la pattuglia è una promessa.',
-        'per Fuochismo: «Accendere il fuoco quando piove», «Consumare meno legna», «Organizzare i turni del fuoco».',
-      )}
-      <p class="note">
-        Almeno {BISOGNI_MIN}, uno per riga, al massimo {BISOGNO_LUNGO} caratteri ciascuno.
-      </p>
-      {#each righeBisogni as i}
-        <label>
-          Bisogno {i + 1}{i >= BISOGNI_MIN ? ' · facoltativo' : ''}<input
-            name="bisogno"
-            maxlength={BISOGNO_LUNGO}
-            bind:value={bisogni[i]}
-          />
-        </label>
-      {/each}
-    {/if}
     {#if r.editable}
       <p class="kicker">
         {Object.values(criteria).filter(Boolean).length}/{Object.keys(criteria).length} indicazioni rispettate
@@ -407,12 +376,6 @@
   <ol>
     {#each questions as q}<li>{q || '—'}</li>{/each}
   </ol>
-  {#if erranti}
-    <h3>Che cosa vi servirebbe davvero?</h3>
-    <ul>
-      {#each bisogni.filter((x) => x.trim()) as b}<li>{b}</li>{:else}<li>—</li>{/each}
-    </ul>
-  {/if}
 </section>
 
 <style>

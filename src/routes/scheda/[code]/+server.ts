@@ -49,7 +49,6 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
   field('Cosa mettere nello zaino', d.portate);
   field('Etichette in ordine di priorità', d.etichette?.join(' · '));
   field('Tre domande del livello', d.domande_livello?.join('\n'));
-  if (c.ambito === 'Erranti') field('Bisogni della pattuglia', d.bisogni?.join('\n'));
   field(
     'Capi Corso',
     people
