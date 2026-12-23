@@ -67,6 +67,30 @@ test('advisory lengths never bypass mandatory level questions or the principal P
   expect(Object.values(checks(sheet, false)).every(Boolean)).toBe(true);
   for (const etichette of [[], ['Raccontare', 'Esplorare'], ['acqua', 'Raccontare', 'Esplorare']])
     expect(Object.values(checks({ ...sheet, etichette }, false)).every(Boolean)).toBe(false);
+  // Ciò che non starebbe nel catalogo blocca la consegna: niente condizioni tagliate a metà.
+  for (const troppo of [
+    { titolo: 'a'.repeat(81) },
+    { cosa: 'a'.repeat(1501) },
+    { output: 'a'.repeat(1501) },
+    { capacita: Array(7).fill('nuotare').join('\n') },
+    { capacita: 'nuotare\n' + 'a'.repeat(141) },
+  ])
+    expect(Object.values(checks({ ...sheet, ...troppo }, false)).every(Boolean)).toBe(false);
+  expect(
+    Object.values(
+      checks({ ...sheet, capacita: Array(6).fill('b'.repeat(140)).join('\r\n') }, false),
+    ).every(Boolean),
+  ).toBe(true);
+  // I bisogni si chiedono solo agli Erranti.
+  const tre = ['Accendere il fuoco quando piove', 'Consumare meno legna', 'Organizzare i turni'];
+  for (const [bisogni, ok] of [
+    [undefined, false],
+    [[tre[0], tre[0], ' '], false],
+    [tre, true],
+  ] as const)
+    expect(
+      Object.values(checks({ ...sheet, bisogni: bisogni && [...bisogni] }, false, true)).every(Boolean),
+    ).toBe(ok);
   expect(Object.values(checks({ ...sheet, prova_n: 4 }, false)).every(Boolean)).toBe(false);
   expect(Object.values(checks({ ...sheet, portate: ' ' }, false)).every(Boolean)).toBe(false);
   expect(
