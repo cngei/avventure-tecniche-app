@@ -7,6 +7,7 @@ import {
   type Course,
   type Delivery,
   labels,
+  ETICHETTE_PER_CORSO,
   ZAINO_MAX,
   states,
   scope,
@@ -222,7 +223,7 @@ async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: For
       fisico: z.enum(['', 'Basso', 'Medio', 'Alto']),
     })
     .parse(Object.fromEntries(f));
-  const etichette = z.array(z.enum(labels)).max(3).parse(f.getAll('etichette'));
+  const etichette = z.array(z.enum(labels)).max(ETICHETTE_PER_CORSO).parse(f.getAll('etichette'));
   const linked = z.array(text).max(2).parse(f.getAll('linked'));
   const suggestions = await tx.select().from(suggerite).where(eq(suggerite.corso, code));
   if (

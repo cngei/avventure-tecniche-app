@@ -1,7 +1,16 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { editor, invio } from '../forms';
-  import { labels, checks, COSA_CONSIGLIATI, ZAINO_MAX, type Abstract } from '../domain';
+  import {
+    labels,
+    labelHelp,
+    validLabels,
+    checks,
+    COSA_CONSIGLIATI,
+    ETICHETTE_PER_CORSO,
+    ZAINO_MAX,
+    type Abstract,
+  } from '../domain';
   import { esempiLivello, esempiGenerici } from '../livelli';
   import Spunti from './Spunti.svelte';
   import Esito from './Esito.svelte';
@@ -18,7 +27,7 @@
       string
     >,
     n: r.sheet.prova_n ?? (r.sheet.po_spec === principal ? r.sheet.po_n : null) ?? 0,
-    tags: [...(r.sheet.etichette ?? [])] as string[],
+    tags: validLabels(r.sheet.etichette) as string[],
     linked: [...(r.sheet.specialita_collegate ?? [])].filter((x) => r.suggestions.includes(x)),
     questions: [0, 1, 2].map((i) => r.sheet.domande_livello?.[i] ?? ''),
   });
@@ -40,7 +49,8 @@
   function scrivi(x: typeof inizio) {
     d = { ...r.sheet, ...x.d };
     n = x.n;
-    tags = [...x.tags];
+    // Una bozza salvata nel browser può contenere ancora le vecchie etichette.
+    tags = validLabels(x.tags);
     linked = x.linked.filter((s) => r.suggestions.includes(s));
     questions = [...x.questions];
   }
@@ -251,22 +261,29 @@
       'Solo oggetti specifici di questo corso, in 80 caratteri: al massimo 3, per pattuglia e non a testa. Borraccia, cappellino e tutto ciò che serve in ogni corso non vanno qui: nascondono l’unica cosa che conta. Cose che una pattuglia ha già o può farsi prestare, niente acquisti. Scrivi il minimo che basta, perché è un requisito: senza, la pattuglia non può partecipare, e tocca al Capo Reparto aiutarla a trovarlo o a farselo prestare. I telefoni sono ammessi, se servono per l’attività. Se non serve niente, scrivi «Niente». Pensaci bene prima di consegnare: dopo l’Ok puoi togliere un oggetto dall’elenco, ma non aggiungerne. Se più avanti ti serve altro, lo procura il corso con il suo budget.',
       'per Videomaking: «Macchina fotografica o telefono che fa video, caricatore, memoria libera».',
     )}
-    <h3>8 · Etichette · da una a tre, la prima è la principale</h3>
+    <h3>8 · Etichette · scegline tre, la prima è la principale</h3>
     {@render help(
-      "Servono alla Missione di Pattuglia per suggerire il tuo corso a chi ha quei gusti. Scegli solo quelle che descrivono davvero la giornata. Spunta per prima l'etichetta che descrive meglio il corso: conta di più della seconda e della terza.",
+      "Le etichette sono stampate sulla carta del tuo corso. Le pattuglie le usano per trovare corsi che stanno bene insieme: per esempio, tre corsi che hanno tutti «Raccontare». Scegli solo quelle che i ragazzi riconoscerebbero alla fine della giornata. Se metti un'etichetta perché suona bene, la pattuglia cercherà nel corso una cosa che non c'è. Spunta per prima l'etichetta che descrive meglio il corso: nella Missione di Pattuglia conta di più delle altre due.",
     )}
-    <div class="row">
-      {#each labels as t}<button
-          class="btn sm"
-          class:alt={!tags.includes(t)}
-          aria-pressed={tags.includes(t)}
-          disabled={tags.length >= 3 && !tags.includes(t)}
-          type="button"
-          onclick={() => toggle(tags, t, 3)}
-        >
-          {tags.includes(t) ? tags.indexOf(t) + 1 + ' · ' : ''}{t}
-        </button>{/each}
-    </div>
+    <p class="note">
+      Scegli un’etichetta se, nel tuo corso, la pattuglia fa davvero quello che c’è scritto accanto. Ne
+      hai scelte {tags.length} su {ETICHETTE_PER_CORSO}.
+    </p>
+    <ul class="etichette">
+      {#each labels as t}<li>
+          <button
+            class="btn sm"
+            class:alt={!tags.includes(t)}
+            aria-pressed={tags.includes(t)}
+            disabled={tags.length >= ETICHETTE_PER_CORSO && !tags.includes(t)}
+            type="button"
+            onclick={() => toggle(tags, t, ETICHETTE_PER_CORSO)}
+          >
+            {tags.includes(t) ? tags.indexOf(t) + 1 + ' · ' : ''}{t}
+          </button>
+          <span>{labelHelp[t]}</span>
+        </li>{/each}
+    </ul>
     {#each tags as t}<input type="hidden" name="etichette" value={t} />{/each}
     <h3>9 · Le tre domande del livello · sì o no, per capire a che punto è la pattuglia</h3>
     {@render help(
@@ -343,6 +360,22 @@
 </section>
 
 <style>
+  .etichette {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .etichette li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .etichette span {
+    flex: 1 1 240px;
+  }
   .righe {
     white-space: pre-line;
   }
