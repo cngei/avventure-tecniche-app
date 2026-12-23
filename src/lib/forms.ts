@@ -1,65 +1,593 @@
+import { tick, untrack } from 'svelte';
 import { enhance } from '$app/forms';
+import { aggiorna, poiFresco } from './dati';
+import { avvisi, salvati } from './avvisi';
+import { daParte, mia, mostrate, salvaBozza, testo, togliBozza, trovaBozze } from './bozze';
+
+type SubmitFunction = NonNullable<Parameters<typeof enhance>[1]>;
+type Input = Parameters<SubmitFunction>[0];
+type Esito = Parameters<Exclude<Awaited<ReturnType<SubmitFunction>>, void>>[0];
+
+const LOGIN = { nome: 'Rientra (si apre un’altra finestra)', href: '/auth/login' };
+const SCADUTA =
+  'Non salvato: la sessione è scaduta. Rientra, poi torna qui: il salvataggio riparte da solo.';
+// Oltre, una rete ferma vale come una rete assente.
+const ATTESA = 25_000;
+// Una foto su una rete lenta ha bisogno di più tempo.
+const ATTESA_FOTO = 300_000;
+
+/** Vero mentre si cambia pagina: allora i moduli spariscono perché l'ha deciso chi scrive. */
+export const navigazione = { attiva: false };
+
+// Se la risposta si perde non si sa se l'invio è arrivato. Ogni invio porta una ricevuta e,
+// finché resta il dubbio, si riusa la stessa: il server non lo esegue due volte.
+function ricevuta() {
+  let codice = '';
+  return {
+    metti(f: FormData) {
+      f.set('invio', (codice ||= crypto.randomUUID()));
+    },
+    chiusa: () => (codice = ''),
+    inDubbio: () => !!codice,
+  };
+}
+const dubbio = (submitter: HTMLElement | null, status?: number) =>
+  status === 401
+    ? { testo: 'Non inviato: la sessione è scaduta. Rientra e poi riprova.', azioni: [LOGIN] }
+    : {
+        testo: `Nessuna risposta: non sappiamo se è arrivato. Premi di nuovo «${submitter?.textContent?.trim() || 'Invia'}» tra poco: se era già arrivato non si crea un doppione.`,
+      };
+const GIA_ARRIVATO =
+  'Il primo invio era già arrivato, con il testo che c’era allora. Controlla qui sopra e correggi lì.';
+
+const FERMA =
+  'Salvato. La rete si è fermata subito dopo: la pagina si aggiorna da sola appena torna, non serve ripetere.';
+const rimasto = (submitter: HTMLElement | null) =>
+  `Salvato com’era quando hai premuto «${submitter?.textContent?.trim() || 'Invia'}». Quello che hai scritto dopo è ancora qui.`;
+const giaAggiunto =
+  'Aggiunto com’era quando hai premuto: è già in elenco. Quello che hai scritto dopo è ancora qui, riportalo nella sua voce.';
+const ARRIVATA =
+  'La consegna era arrivata. Quello che hai scritto dopo non è stato salvato: copialo da qui.';
+
+/** Chiama una volta sola: con la risposta, oppure con null se non arriva in tempo. */
+function attendi(
+  controller: AbortController,
+  attesa: number,
+  fine: (esito: Esito | null) => Promise<void> | void,
+) {
+  let chiuso = false;
+  const guardia = setTimeout(() => {
+    if (chiuso) return;
+    chiuso = true;
+    controller.abort();
+    void fine(null);
+  }, attesa);
+  return async (esito: Esito) => {
+    if (chiuso) return;
+    chiuso = true;
+    clearTimeout(guardia);
+    await fine(esito);
+  };
+}
+const perso = (esito: Esito | null) =>
+  !esito ||
+  esito.result.type === 'error' ||
+  (esito.result.type === 'failure' && esito.result.status === 401);
+const stato = (esito: Esito | null) =>
+  esito && 'status' in esito.result ? (esito.result.status as number | undefined) : undefined;
+const dati = (esito: Esito) =>
+  (esito.result.type === 'success' || esito.result.type === 'failure' ? esito.result.data : null) as {
+    message?: string;
+    versione?: string;
+    ripetuto?: boolean;
+    uguale?: boolean;
+  } | null;
+const campiTesto = (form: HTMLFormElement) =>
+  [...form.elements].filter(
+    (el): el is HTMLInputElement | HTMLTextAreaElement =>
+      el instanceof HTMLTextAreaElement ||
+      (el instanceof HTMLInputElement && !['hidden', 'file', 'checkbox', 'radio'].includes(el.type)),
+  );
+
+/**
+ * Invio semplice. Se non riesce il modulo resta dov'è, con il testo dentro. Dopo si svuota, ma solo
+ * quando la pagina mostra il risultato e se nel frattempo non si è scritto altro.
+ * Con `data-tieni` non si svuota: è un modulo che si aggiorna, non uno che aggiunge.
+ */
+export function invio(form: HTMLFormElement, prima?: SubmitFunction) {
+  const codice = ricevuta();
+  let busy = false,
+    attivo = true,
+    giro = 0,
+    // Contenuto già salvato che la pagina non mostra ancora: ripremere non lo ripete.
+    inAttesa = '';
+  const testi = () => JSON.stringify(campiTesto(form).map((el) => [el.name, el.value]));
+  const enhanced = enhance(form, async (input) => {
+    if (busy) return input.cancel();
+    let annullato = false;
+    const dopo = await prima?.({
+      ...input,
+      cancel() {
+        annullato = true;
+        input.cancel();
+      },
+    });
+    if (annullato) return;
+    const { submitter } = input,
+      inviato = testi(),
+      questo = ++giro,
+      firma = inviato + (submitter?.getAttribute('value') ?? '');
+    if (inAttesa && inAttesa !== firma) codice.chiusa();
+    inAttesa = '';
+    codice.metti(input.formData);
+    const foto = [...input.formData.values()].some((v) => typeof v !== 'string' && v.size > 0);
+    busy = true;
+    const concludi = () => {
+      if (!attivo || questo !== giro) return;
+      codice.chiusa();
+      inAttesa = '';
+      avvisi.delete(form);
+      const cambiato = testi() !== inviato;
+      if (form.hasAttribute('data-tieni')) {
+        if (cambiato) avvisi.set(form, { testo: rimasto(submitter) });
+      } else if (cambiato) {
+        // Ciò che è già in elenco si toglie: ripremendo non se ne crea un secondo uguale.
+        const mandati = JSON.parse(inviato) as [string, string][];
+        campiTesto(form).forEach((el, i) => {
+          if (mandati[i]?.[0] === el.name && mandati[i][1] === el.value) el.value = el.defaultValue;
+        });
+        avvisi.set(form, { testo: giaAggiunto });
+      } else HTMLFormElement.prototype.reset.call(form);
+      if (foto)
+        form.querySelectorAll<HTMLInputElement>('input[type=file]').forEach((f) => (f.value = ''));
+    };
+    return attendi(input.controller, foto ? ATTESA_FOTO : ATTESA, async (esito) => {
+      try {
+        if (!esito || perso(esito)) {
+          if (attivo) avvisi.set(form, dubbio(submitter, stato(esito)));
+          return;
+        }
+        avvisi.delete(form);
+        const d = dati(esito);
+        if (d?.ripetuto && !d.uguale) {
+          codice.chiusa();
+          avvisi.set(form, { testo: GIA_ARRIVATO });
+          await aggiorna();
+        } else if (dopo) {
+          codice.chiusa();
+          await dopo(esito);
+        } else if (esito.result.type === 'success') {
+          salvati.update((n) => n + 1);
+          if (await aggiorna()) return concludi();
+          if (!attivo) return;
+          inAttesa = firma;
+          avvisi.set(form, { testo: FERMA });
+          poiFresco(concludi);
+        } else {
+          codice.chiusa();
+          await esito.update();
+        }
+      } finally {
+        busy = false;
+      }
+    });
+  });
+  return {
+    destroy() {
+      attivo = false;
+      avvisi.delete(form);
+      enhanced.destroy();
+    },
+  };
+}
+
+type Opzioni<T> = {
+  /** Salva da solo mentre si scrive. */
+  auto: boolean;
+  /** Versione sul server del contenuto mostrato. */
+  base?: string;
+  /** Il contenuto com'è sul server. */
+  server: () => T;
+  /** Il contenuto com'è nei campi, che appartengono a chi scrive: il server non li tocca. */
+  leggi: () => T;
+  scrivi: (stato: T) => void;
+  /** Come si chiama questa parte negli avvisi. */
+  nome?: string;
+  /** Chiave della copia locale. Senza chiave non si tiene nessuna copia. */
+  bozza?: string;
+};
 
 // Serialize saves for each editor. Keep the submit button for explicit actions
 // (such as delivery) that arrive while an automatic save is in flight.
-export function editor(form: HTMLFormElement, auto = true) {
+export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
+  let o = opzioni;
   let timer: ReturnType<typeof setTimeout>,
+    retry: ReturnType<typeof setTimeout>,
     busy = false,
     active = true,
-    revision = 0;
+    attempts = 0,
+    failed = false,
+    conflict = false,
+    gone = false,
+    copia = false;
+  // La versione da cui si è partiti. I tentativi da allora hanno tutti la stessa serie: se uno
+  // era arrivato e si è persa solo la risposta, il server la riconosce come nostra.
+  let base = o.base ?? '',
+    serie = crypto.randomUUID(),
+    colpo = 0;
   let pending: HTMLElement | null | undefined;
-  function schedule() {
-    if (!auto) return;
-    revision++;
-    form.dataset.unsaved = 'true';
+  const codice = ricevuta();
+  // Aggiunta già salvata che la pagina non mostra ancora: ripremere non la ripete.
+  let inAttesa = '';
+  const esplicito = {},
+    offerta = {};
+  const dirty = () => form.dataset.unsaved === 'true';
+  // Conta il contenuto, non l'evento: uscire da un campo già salvato non è una modifica.
+  const foto = () => JSON.stringify(o.leggi());
+  let noto = foto();
+
+  // Le serie già superate: un aggiornamento in ritardo non riporta indietro i campi.
+  const superate = new Set<string>();
+  const ramo = (v: string) => v.split(':')[0];
+  const nuovaAltrove = () => {
+    const v = o.base ?? '';
+    return v !== base && !superate.has(ramo(v));
+  };
+
+  function riparti(da: string) {
+    superate.add(ramo(base)).add(serie).delete(ramo(da));
+    base = da;
+    serie = crypto.randomUUID();
+    colpo = 0;
+  }
+  function pulito() {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (active && form.checkValidity()) form.requestSubmit();
-    }, 900);
+    clearTimeout(retry);
+    delete form.dataset.unsaved;
+    failed = false;
+    if (o.bozza) togliBozza(mia(o.bozza));
+  }
+  function dalServer() {
+    untrack(() => {
+      riparti(o.base ?? '');
+      o.scrivi(o.server());
+      noto = foto();
+    });
+  }
+  function tieni() {
+    copia = !!o.bozza && active && dirty() && salvaBozza(mia(o.bozza), o.leggi());
+  }
+  function save() {
+    if (!active || conflict || gone || !dirty()) return;
+    if (form.checkValidity()) form.requestSubmit();
+    else
+      avvisi.set(form, {
+        nome: o.nome,
+        testo: 'Non ancora salvato: c’è un campo da completare o da correggere.',
+        azioni: [{ nome: 'Mostra il campo', fai: mostra }],
+      });
+  }
+  function mostra() {
+    const campo = form.querySelector<HTMLElement>(':invalid:not(fieldset)');
+    for (let el = campo?.parentElement; el; el = el.parentElement)
+      if (el instanceof HTMLDetailsElement) el.open = true;
+    form.reportValidity();
+  }
+  function schedule() {
+    // Dopo che i campi e i pulsanti hanno aggiornato il contenuto.
+    setTimeout(() => {
+      if (!o.auto || !active || gone || (!dirty() && foto() === noto)) return;
+      form.dataset.unsaved = 'true';
+      tieni();
+      clearTimeout(timer);
+      timer = setTimeout(save, 900);
+    });
   }
   function structural(event: MouseEvent) {
     if ((event.target as Element).closest('button[type="button"]')) schedule();
   }
+  function now() {
+    if (!failed || busy || document.visibilityState === 'hidden') return;
+    clearTimeout(retry);
+    save();
+  }
+  function lost(submitter: HTMLElement | null, esplicita: boolean, deleting: boolean, status?: number) {
+    if (esplicita) avvisi.set(esplicito, { nome: o.nome, ...dubbio(submitter, status) });
+    // Anche dopo una consegna non riuscita il testo si salva da solo appena si può.
+    if (!o.auto || deleting || !dirty()) return;
+    failed = true;
+    retry = setTimeout(now, Math.min(30, 3 * 2 ** attempts++) * 1000);
+    if (esplicita) return;
+    const dove = copia ? ' Una copia è al sicuro in questo browser.' : ' Non chiudere questa pagina.';
+    avvisi.set(form, {
+      nome: o.nome,
+      ...(status === 401
+        ? { testo: SCADUTA + dove, azioni: [LOGIN] }
+        : {
+            testo: 'Non salvato, riprovo da solo: l’app o la rete non rispondono.' + dove,
+            azioni: [{ nome: 'Riprova ora', fai: now }],
+          }),
+    });
+  }
+  /** Il modulo non può più salvare: il testo si copia a mano, e l'avviso gli sopravvive. */
+  function consegnaCopia(motivo: string) {
+    const chiave = {},
+      mio = testo(o.leggi()),
+      parte = o.bozza ? daParte(o.bozza) : '';
+    if (parte && salvaBozza(parte, o.leggi())) mostrate.add(parte);
+    pulito();
+    avvisi.delete(form);
+    avvisi.set(chiave, {
+      nome: o.nome,
+      testo: motivo,
+      copia: mio,
+      azioni: [
+        {
+          nome: 'Fatto, chiudi',
+          fai() {
+            if (parte) togliBozza(parte);
+            mostrate.delete(parte);
+            avvisi.delete(chiave);
+          },
+        },
+      ],
+    });
+  }
+  function clash(loro: string) {
+    conflict = true;
+    const chiedi = (testo: string) =>
+      avvisi.set(form, {
+        nome: o.nome,
+        testo,
+        azioni: [
+          {
+            nome: 'Tengo quella che vedo qui',
+            fai() {
+              // Vale solo contro la versione segnalata: se cambia ancora, si torna a chiedere.
+              conflict = false;
+              riparti(loro);
+              avvisi.delete(form);
+              form.dataset.unsaved = 'true';
+              save();
+            },
+          },
+          { nome: 'Carico l’altra', fai: () => void carica() },
+        ],
+      });
+    async function carica() {
+      if (!(await aggiorna()))
+        return void chiedi('L’app o la rete non rispondono: l’altra versione non si può caricare ora.');
+      await tick();
+      const mio = o.leggi();
+      if (!active) return;
+      pulito();
+      conflict = false;
+      avvisi.delete(form);
+      dalServer();
+      const chiave = o.bozza ? daParte(o.bozza) : '';
+      if (chiave) salvaBozza(chiave, mio);
+      offri([{ chiave, quando: Date.now(), stato: mio }], 'Il tuo testo di prima è da parte.');
+    }
+    chiedi(
+      'Non salvato: questa parte è stata modificata in un’altra finestra o su un altro dispositivo. Quale versione vale?',
+    );
+  }
+  function offri(bozze: Awaited<ReturnType<typeof trovaBozze>>, motivo?: string) {
+    const ora = JSON.stringify(o.leggi());
+    const [bozza, ...altre] = bozze.filter((b) => {
+      if (JSON.stringify(b.stato) !== ora) return true;
+      if (b.chiave) togliBozza(b.chiave);
+      return false;
+    });
+    if (!bozza) return void avvisi.delete(offerta);
+    const quando = new Date(bozza.quando).toLocaleString('it-IT', {
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const chiudi = () => {
+      if (bozza.chiave) togliBozza(bozza.chiave);
+      offri(altre);
+    };
+    if (!o.auto) {
+      // Il modulo intanto si è chiuso, per esempio dopo una consegna: il testo si può solo copiare.
+      avvisi.set(offerta, {
+        nome: o.nome,
+        testo: `Qui non si può più scrivere, ma c’era un testo non salvato del ${quando}: copialo, se ti serve.`,
+        copia: testo(bozza.stato),
+        azioni: [{ nome: 'Fatto, chiudi', fai: chiudi }],
+      });
+      return;
+    }
+    avvisi.set(offerta, {
+      nome: o.nome,
+      testo:
+        (motivo ?? `Abbiamo ritrovato un testo non salvato del ${quando}.`) +
+        ' Rimetterlo sostituisce quello che vedi ora.',
+      azioni: [
+        {
+          nome: 'Rimetti il testo',
+          fai() {
+            o.scrivi(bozza.stato as T);
+            schedule();
+            // La copia vecchia si toglie solo quando ce n'è una nuova.
+            if (!o.bozza || salvaBozza(mia(o.bozza), bozza.stato)) chiudi();
+            else avvisi.delete(offerta);
+          },
+        },
+        { nome: 'Scarta', fai: chiudi },
+      ],
+    });
+  }
+
   form.addEventListener('input', schedule);
   form.addEventListener('change', schedule);
   form.addEventListener('click', structural);
-  const enhanced = enhance(form, ({ cancel, submitter }) => {
-    clearTimeout(timer);
+  window.addEventListener('online', now);
+  document.addEventListener('visibilitychange', now);
+
+  const enhanced = enhance(form, ({ cancel, submitter, formData, controller }: Input) => {
     if (busy) {
-      if (auto) pending = submitter ?? pending ?? null;
+      if (o.auto) pending = submitter ?? pending ?? null;
       cancel();
       return;
     }
-    if (submitter?.getAttribute('value')?.startsWith('delete') && !confirm('Eliminare questa voce?')) {
+    const deleting = !!submitter?.getAttribute('value')?.startsWith('delete');
+    if ((deleting && !confirm('Eliminare questa voce?')) || (!deleting && (conflict || gone))) {
       cancel();
       return;
     }
-    const saved = revision;
+    // Solo ora: annullando un'eliminazione il salvataggio in programma deve restare.
+    clearTimeout(timer);
+    clearTimeout(retry);
+    // Consegne, eliminazioni e aggiunte non si ripetono mai da sole.
+    const esplicita = !o.auto || !!submitter?.getAttribute('name');
+    const versione = `${serie}:${++colpo}`;
+    if (o.auto && !deleting) {
+      formData.set('versione_base', base);
+      formData.set('versione_nuova', versione);
+    }
+    const inviato = foto();
+    if (inAttesa && inAttesa !== inviato) codice.chiusa();
+    inAttesa = '';
+    if (esplicita) {
+      codice.metti(formData);
+      avvisi.delete(esplicito);
+    }
     busy = true;
     form.setAttribute('aria-busy', 'true');
-    return async ({ update, result }) => {
+    const fine = async (esito: Esito | null) => {
+      if (!esito || perso(esito)) {
+        if (active) lost(submitter, esplicita, deleting, stato(esito));
+        return;
+      }
+      const d = dati(esito),
+        incerto = !esplicita && codice.inDubbio();
+      if (esplicita) avvisi.delete(esplicito);
+      if (esplicita && (o.auto || esito.result.type === 'failure')) codice.chiusa();
+      if (esito.result.type === 'failure') {
+        failed = false;
+        if (!active) return;
+        const message = d?.message ?? 'controlla i campi.';
+        if (esito.result.status === 412 && d?.versione) clash(d.versione);
+        else if (esito.result.status === 410) {
+          gone = true;
+          consegnaCopia(
+            'Questa voce è stata eliminata in un’altra finestra. Quello che avevi scritto è qui: copialo.',
+          );
+          await aggiorna();
+        } else if (esito.result.status === 409 && o.auto && dirty()) {
+          // Non si scrive più: consegnato da un'altra finestra, oppure la consegna rimasta senza
+          // risposta era arrivata. Ritentare non serve, il testo si copia.
+          codice.chiusa();
+          avvisi.delete(esplicito);
+          consegnaCopia(
+            incerto ? ARRIVATA : `Non salvato. ${message} Quello che avevi scritto è qui: copialo.`,
+          );
+          if ((await aggiorna()) && active) dalServer();
+        } else avvisi.set(form, { nome: o.nome, testo: 'Non salvato: ' + message });
+        return;
+      }
+      attempts = 0;
+      failed = false;
+      avvisi.delete(form);
+      if (deleting) {
+        gone = true;
+        pulito();
+      } else if (o.auto && d?.ripetuto) {
+        if (d.uguale) pulito();
+        else consegnaCopia(ARRIVATA);
+      } else if (o.auto) {
+        riparti(versione);
+        noto = inviato;
+        // Chi ha scritto nel frattempo resta «non salvato», e i suoi campi non si toccano.
+        if (foto() === inviato) pulito();
+        else if (esplicita) consegnaCopia(ARRIVATA);
+        else form.dataset.unsaved = 'true';
+      } else if (d?.ripetuto && !d.uguale) {
+        codice.chiusa();
+        avvisi.set(form, { nome: o.nome, testo: GIA_ARRIVATO });
+      }
+      salvati.update((n) => n + 1);
+      // È salvato: mentre la pagina si aggiorna si può già consegnare.
+      form.removeAttribute('aria-busy');
+      // Non update(): sposterebbe il cursore, e chi sta scrivendo continuerebbe a vuoto.
+      const fresca = await aggiorna();
+      if (!active) return;
+      if (o.auto) {
+        if (esplicita && !deleting && fresca) dalServer();
+        return;
+      }
+      if (d?.ripetuto && !d.uguale) return;
+      // Il modulo per aggiungere si svuota quando la voce nuova si vede, e solo se non si è scritto altro.
+      const concludi = () => {
+        if (!active || (inAttesa && inAttesa !== inviato)) return;
+        inAttesa = '';
+        codice.chiusa();
+        avvisi.delete(form);
+        if (foto() === inviato) return o.scrivi(o.server());
+        // Come sopra: resta solo ciò che è stato scritto dopo.
+        const mandato = JSON.parse(inviato) as T,
+          vuoto = o.server(),
+          ora = { ...o.leggi() };
+        for (const k in ora)
+          if (JSON.stringify(ora[k]) === JSON.stringify(mandato[k])) ora[k] = vuoto[k];
+        o.scrivi(ora);
+        avvisi.set(form, { nome: o.nome, testo: giaAggiunto });
+      };
+      if (fresca) return concludi();
+      inAttesa = inviato;
+      avvisi.set(form, { nome: o.nome, testo: FERMA });
+      poiFresco(() => inAttesa === inviato && concludi());
+    };
+    return attendi(controller, ATTESA, async (esito) => {
       try {
-        if (saved === revision && result.type === 'success') delete form.dataset.unsaved;
-        if (active) await update({ reset: !auto });
+        await fine(esito);
       } finally {
         busy = false;
         form.removeAttribute('aria-busy');
-        if (active && pending !== undefined) {
-          const next = pending;
-          pending = undefined;
-          form.requestSubmit(next);
+        if (active && !conflict && !dirty() && nuovaAltrove()) dalServer();
+        const queued = pending;
+        pending = undefined;
+        if (active && !gone && !conflict) {
+          if (queued && esito?.result.type === 'success') form.requestSubmit(queued);
+          else {
+            // Una consegna in coda non parte da sola se prima di lei il testo non si è salvato.
+            if (queued)
+              avvisi.set(esplicito, {
+                nome: o.nome,
+                testo: `«${queued.textContent?.trim()}» non è partito, perché il testo non era ancora salvato. Premilo di nuovo quando è salvato.`,
+              });
+            // Scritto durante un invio andato male: è un testo nuovo, va provato anche lui.
+            if (queued !== undefined && !failed && foto() !== inviato) save();
+          }
         }
       }
-    };
+    });
   });
+
+  if (o.bozza) void trovaBozze(o.bozza).then((trovate) => active && offri(trovate));
   return {
+    update(nuove: Opzioni<T>) {
+      o = nuove;
+      // Se qui non c'è niente di non salvato, si mostra quello che è cambiato altrove.
+      if (nuovaAltrove() && !busy && !conflict && !dirty()) dalServer();
+    },
     destroy() {
+      // Sparito sotto le mani di chi scriveva, senza che abbia cambiato pagina.
+      if (dirty() && !gone && !navigazione.attiva)
+        consegnaCopia('Questa parte non c’è più. Quello che avevi scritto è qui: copialo.');
       active = false;
       clearTimeout(timer);
+      clearTimeout(retry);
+      for (const chiave of [form, esplicito, offerta]) avvisi.delete(chiave);
       enhanced.destroy();
       form.removeEventListener('input', schedule);
       form.removeEventListener('change', schedule);
       form.removeEventListener('click', structural);
+      window.removeEventListener('online', now);
+      document.removeEventListener('visibilitychange', now);
     },
   };
 }

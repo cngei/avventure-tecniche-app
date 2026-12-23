@@ -1,11 +1,16 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { untrack } from 'svelte';
+  import { invio } from '../forms';
   import type { Dashboard } from '../server/dashboard';
   import { norm, properCase, roleLabel } from '../domain';
   import Contacts from './Contacts.svelte';
   let { a }: { a: Dashboard } = $props();
   let q = $state('');
   const own = $derived(a.directory.find((r) => r.user_id === a.p.user_id));
+  // I campi appartengono a chi scrive: un aggiornamento della pagina non li tocca.
+  let mia = $state(
+    untrack(() => ({ perche: own?.perche ?? '', posso: own?.posso ?? '', cerco: own?.cerco ?? '' })),
+  );
   const full = $derived(a.view === 'equipaggio');
   const twins = [
     ['ER5', 'AV1', 'Pionierismo'],
@@ -20,11 +25,11 @@
   <p>{a.p.email} · Account CNGEI</p>
   <details class="panel">
     <summary>I miei contatti</summary>
-    <form class="form" method="post" use:enhance>
+    <form class="form" method="post" use:invio data-tieni>
       <Contacts p={a.p} /><button class="btn" name="action" value="profile">Aggiorna</button>
     </form>
   </details>
-  <form class="panel form" method="post" use:enhance enctype="multipart/form-data">
+  <form class="panel form" method="post" use:invio data-tieni enctype="multipart/form-data">
     <input type="hidden" name="action" value="bio" />
 
     <label>
@@ -36,13 +41,13 @@
     </label>
     <div class="row">
       <label>
-        Perché ho detto sì<textarea maxlength="400" name="perche">{own?.perche ?? ''}</textarea>
+        Perché ho detto sì<textarea maxlength="400" name="perche" bind:value={mia.perche}></textarea>
       </label>
       <label>
-        Dove posso dare una mano<textarea maxlength="400" name="posso">{own?.posso ?? ''}</textarea>
+        Dove posso dare una mano<textarea maxlength="400" name="posso" bind:value={mia.posso}></textarea>
       </label>
       <label>
-        Dove ho bisogno di aiuto<textarea maxlength="400" name="cerco">{own?.cerco ?? ''}</textarea>
+        Dove ho bisogno di aiuto<textarea maxlength="400" name="cerco" bind:value={mia.cerco}></textarea>
       </label>
     </div>
     <div class="row">

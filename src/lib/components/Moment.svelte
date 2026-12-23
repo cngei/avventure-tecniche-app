@@ -1,25 +1,41 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { editor } from '../forms';
+  import { editor, invio } from '../forms';
   import type { Moment } from '../domain';
   import { clock } from '../domain';
-  import { enhance } from '$app/forms';
   let {
     m,
+    base,
+    uscito,
     editable,
     first,
     last,
     start,
-  }: { m: Moment; editable: boolean; first: boolean; last: boolean; start: number } = $props();
-  let steps = $state(
-    untrack(() =>
-      m.scaletta.map((s) => ({
-        dur: s.dur,
-        titolo: s.titolo ?? s.fase ?? '',
-        cosa: s.cosa ?? s.testo ?? '',
-      })),
-    ),
-  );
+  }: {
+    m: Moment;
+    base?: string;
+    uscito: () => void;
+    editable: boolean;
+    first: boolean;
+    last: boolean;
+    start: number;
+  } = $props();
+  const server = () => ({
+    blocco: m.blocco,
+    titolo: m.titolo,
+    durata_min: m.durata_min as number | null,
+    ora_fissa: m.ora_fissa?.slice(0, 5) ?? '',
+    affidato_a: m.affidato_a ?? '',
+    cosa_si_fa: m.cosa_si_fa ?? '',
+    steps: m.scaletta.map((s) => ({
+      dur: s.dur,
+      titolo: s.titolo ?? s.fase ?? '',
+      cosa: s.cosa ?? s.testo ?? '',
+    })),
+  });
+  // I campi appartengono a chi scrive: dal server arrivano solo passando da scrivi().
+  let v = $state(untrack(server));
+  const steps = $derived(v.steps);
   let sum = $derived(steps.reduce((t, s) => t + (s.dur || 0), 0));
   function move(index: number, direction: number) {
     const [step] = steps.splice(index, 1);
@@ -27,8 +43,14 @@
   }
 </script>
 
-<div class="moment">
-  {#if editable}<form class="quick" method="post" use:editor={false}>
+<div class="moment" id={'momento-' + m.id} onfocusout={() => setTimeout(uscito)}>
+  {#if editable}<form
+      class="quick"
+      method="post"
+      use:invio={({ cancel }) => {
+        if (!confirm('Eliminare questa voce?')) cancel();
+      }}
+    >
       <input type="hidden" name="corso" value={m.corso} /><input
         type="hidden"
         name="id"
@@ -39,7 +61,7 @@
     </form>{/if}
   <details class="panel">
     <summary>{clock(start)} · {m.titolo} · {m.durata_min} min</summary>
-    {#if editable}<form class="row" method="post" use:enhance>
+    {#if editable}<form class="row" method="post" use:invio>
         <input type="hidden" name="corso" value={m.corso} /><input
           type="hidden"
           name="id"
@@ -48,23 +70,29 @@
         <button class="btn alt sm" name="action" value="up" disabled={first}>↑ Anticipa</button>
         <button class="btn alt sm" name="action" value="down" disabled={last}>↓ Posticipa</button>
       </form>{/if}
-    <form method="post" use:editor>
+    <form
+      method="post"
+      use:editor={{
+        auto: editable,
+        base,
+        server,
+        leggi: () => $state.snapshot(v),
+        scrivi: (x) => (v = x),
+        nome: 'Il momento «' + m.titolo + '»',
+        bozza: m.corso + ':moment:' + m.id,
+      }}
+    >
       <input type="hidden" name="corso" value={m.corso} /><input type="hidden" name="id" value={m.id} />
       <input type="hidden" name="action" value="moment" />
       <input type="hidden" name="scaletta" value={JSON.stringify(steps)} />
       <fieldset disabled={!editable} class="form">
         <div class="row">
           <label>
-            Blocco<select name="blocco">
-              <option value="mattino">Mattino</option><option
-                value="pomeriggio"
-                selected={m.blocco === 'pomeriggio'}
-              >
-                Pomeriggio
-              </option>
+            Blocco<select name="blocco" bind:value={v.blocco}>
+              <option value="mattino">Mattino</option><option value="pomeriggio">Pomeriggio</option>
             </select>
           </label>
-          <label>Titolo del momento<input name="titolo" value={m.titolo} /></label>
+          <label>Titolo del momento<input name="titolo" bind:value={v.titolo} /></label>
           <label>
             Durata (minuti)<input
               name="durata_min"
@@ -72,15 +100,15 @@
               min="1"
               max="1440"
               readonly={sum > 0}
-              value={sum || m.durata_min}
+              bind:value={() => sum || v.durata_min, (x) => (v.durata_min = x)}
             />
           </label>
           <label>
-            Ora fissa<input type="time" name="ora_fissa" value={m.ora_fissa?.slice(0, 5) ?? ''} />
+            Ora fissa<input type="time" name="ora_fissa" bind:value={v.ora_fissa} />
           </label>
-          <label>Affidato a<input name="affidato_a" value={m.affidato_a ?? ''} /></label>
+          <label>Affidato a<input name="affidato_a" bind:value={v.affidato_a} /></label>
         </div>
-        <label>Cosa si fa<textarea name="cosa_si_fa">{m.cosa_si_fa ?? ''}</textarea></label>
+        <label>Cosa si fa<textarea name="cosa_si_fa" bind:value={v.cosa_si_fa}></textarea></label>
         <h3>Scaletta del momento</h3>
         {#each steps as step, i (step)}
           <div class="item">

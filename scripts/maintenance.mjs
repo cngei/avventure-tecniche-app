@@ -11,6 +11,7 @@ export async function maintain(client, env) {
     throw Error('Missing mail settings');
   await client.query("set time zone 'Europe/Rome'");
   await client.query('delete from sessions where expires<=now()');
+  await client.query("delete from invii where quando<now()-interval '30 days'");
   const result = await client.query(
     `
  with moved as (

@@ -1,13 +1,24 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { enhance } from '$app/forms';
-  import { beforeNavigate } from '$app/navigation';
+  import { invio, navigazione } from '#lib/forms.ts';
+  import Avvisi from '#lib/components/Avvisi.svelte';
+  import { untrack } from 'svelte';
+  import { browser } from '$app/env';
+  import { afterNavigate, beforeNavigate } from '$app/navigation';
+  import { page } from '$app/state';
+  import { freschi } from '#lib/dati.ts';
+  import { salvati } from '#lib/avvisi.ts';
+  import { apriBozze, togliTutte } from '#lib/bozze.ts';
   beforeNavigate(({ cancel, willUnload }) => {
     if (
       document.querySelector('form[data-unsaved]') &&
       (willUnload || !confirm('Ci sono modifiche non salvate. Uscire comunque?'))
     )
-      cancel();
+      return cancel();
+    navigazione.attiva = !willUnload;
+  });
+  afterNavigate(() => {
+    navigazione.attiva = false;
   });
   import './ui.css';
   import logo from '#lib/assets/logo-cn27.svg';
@@ -20,8 +31,16 @@
   import Admin from '#lib/components/Admin.svelte';
   import Calendar from '#lib/components/Calendar.svelte';
   let { data, form }: PageProps = $props();
-  let app = $derived(data.app);
-  let pending = $derived(data.pending);
+  const dati = $derived($freschi?.href === page.url.href ? $freschi.dati : data);
+  // Quando la pagina ricarica i suoi dati, quelli presi a parte sono superati.
+  $effect.pre(() => {
+    void data;
+    untrack(() => freschi.set(null));
+  });
+  let app = $derived(dati.app);
+  let pending = $derived(dati.pending);
+  // Prima che i moduli si montino e cerchino le loro bozze.
+  if (browser) untrack(() => apriBozze(app?.p.user_id ?? pending?.p.user_id));
   let menu = $state('');
   const groups = $derived.by(() => {
     const role = app?.p.ruolo,
@@ -74,10 +93,17 @@
     if (key === 'persone') return role === 'admin' || role === 'settore';
     return true;
   }
-  let message = $state('');
+  let message = $state.raw({ testo: '' });
+  const mostra = (testo: string) => (message = { testo });
   $effect(() => {
-    message = form?.message ?? (form?.success ? 'Salvato' : '');
-    const t = setTimeout(() => (message = ''), 4500);
+    mostra(form?.message ?? (form?.success ? 'Salvato' : ''));
+  });
+  $effect(() => {
+    if ($salvati) mostra('Salvato');
+  });
+  $effect(() => {
+    if (!message.testo) return;
+    const t = setTimeout(() => (message = { testo: '' }), 4500);
     return () => clearTimeout(t);
   });
 </script>
@@ -91,7 +117,8 @@
     if (!(e.target as Element).closest('.ngb')) menu = '';
   }}
 />
-{#if message}<div class="toast" role="status">{message}</div>{/if}
+<Avvisi />
+{#if message.testo}<div class="toast" role="status">{message.testo}</div>{/if}
 {#if !app}
   <main class="authwrap">
     <div class="auth" class:onboarding={pending}>
@@ -104,7 +131,7 @@
           {#if pending.p.telefono}<p class="note">
               Richiesta inviata. Attendi l’assegnazione del ruolo oppure scegli un corso libero.
             </p>{/if}
-          <form method="post" class="form" use:enhance>
+          <form method="post" class="form" use:invio data-tieni>
             <Contacts p={pending.p} />
             <label>
               Il tuo corso<select name="assignment">
@@ -117,7 +144,9 @@
             </label>
             <button class="btn" name="action" value="profile">Conferma</button>
           </form>{/if}
-        <form method="post" action="/auth/logout"><button class="btn alt sm">Esci</button></form>
+        <form method="post" action="/auth/logout" onsubmit={togliTutte}>
+          <button class="btn alt sm">Esci</button>
+        </form>
       {:else}
         <h1 class="display">
           Avventure<br /><span class="emphasis">Tecniche</span>
@@ -146,7 +175,7 @@
         <div class="av">{app.p.corso ?? (app.p.nome?.[0] ?? '') + (app.p.cognome?.[0] ?? '')}</div>
         <div>
           <div class="lv">{app.p.ruolo?.toUpperCase()} {app.p.ambito ?? app.p.corso ?? ''}</div>
-          <form method="post" action="/auth/logout"><button>Esci</button></form>
+          <form method="post" action="/auth/logout" onsubmit={togliTutte}><button>Esci</button></form>
         </div>
       </div>
       <nav class="nav">

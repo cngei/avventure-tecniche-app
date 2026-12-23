@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { invio } from '../forms';
   import type { Dashboard } from '../server/dashboard';
   import { dateLabel } from '../domain';
   let { a }: { a: Dashboard } = $props();
@@ -12,7 +12,7 @@
     Rispondi alle domande salite dai contesti. Il Maestro troverà la risposta nel diario di bordo.
   </p>{/if}
 {#if a.p.ruolo === 'maestro'}
-  <form method="post" use:enhance class="panel form">
+  <form method="post" use:invio class="panel form">
     <label>
       Cosa non puoi decidere da solo?<textarea name="testo" minlength="5" maxlength="1500" required
       ></textarea>
@@ -40,7 +40,7 @@
             <p>{q.risposta}</p>
           </div>
         {:else}
-          {#if a.p.ruolo !== 'settore'}<form method="post" use:enhance>
+          {#if a.p.ruolo !== 'settore'}<form method="post" use:invio>
               <input type="hidden" name="id" value={q.id} /><button
                 class="btn alt sm"
                 name="action"
@@ -50,7 +50,7 @@
               </button>
             </form>{/if}
           {#if a.p.ruolo === 'admin' || (a.p.ruolo === 'ambito' && status === 'aperta')}
-            <form class="form" method="post" use:enhance>
+            <form class="form" method="post" use:invio>
               <input type="hidden" name="id" value={q.id} />
               <label>
                 La tua risposta<textarea name="risposta" required minlength="2" maxlength="3000"

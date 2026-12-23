@@ -134,6 +134,13 @@
       "when": 1797951600000,
       "tag": "0018_date_plenaria",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797958800000,
+      "tag": "0019_versioni_moduli",
+      "breakpoints": true
     }
   ]
 }

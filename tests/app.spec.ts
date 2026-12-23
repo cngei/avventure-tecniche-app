@@ -69,7 +69,7 @@ test('maestro edits own plan, estimates costs, posts a question and cannot acces
   await expect(page.locator('summary').filter({ hasText: 'Nuovo momento' })).toBeVisible();
   await page.getByLabel('Materiale', { exact: true }).fill('Corda');
   await page.getByLabel('€ a pezzo').fill('2,50');
-  await page.getByText('+ Aggiungi materiale').click();
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
   await expect(page.locator('table')).toContainText('45,00');
   await page.goto('/?v=domande', { waitUntil: 'networkidle' });
   await page.locator('textarea[name=testo]').fill('Chi coordina il corso?');
@@ -121,7 +121,7 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
       .locator('[name=domanda]')
       .nth(i)
       .fill('Sapete fare il passo ' + i + '?');
-  await page.getByText('Consegno l’abstract').click();
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
   await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
   await page.reload();
   await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
@@ -129,7 +129,7 @@ test('abstract, staff and authorized photo management', async ({ page }, info) =
   await page.goto('/?v=capi', { waitUntil: 'networkidle' });
   await page.getByLabel('Nome e cognome').fill('Ada Test');
   await page.getByLabel('Stato').selectOption('Ci sta');
-  await page.getByText('+ Aggiungi un Capo Corso').click();
+  await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
   await expect(page.getByText('Ne hai trovati 1 su 6')).toBeVisible();
   await page.goto('/?v=carta', { waitUntil: 'networkidle' });
   await page.locator('[name=foto]').setInputFiles({
@@ -292,16 +292,16 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.goto('/?v=corso', { waitUntil: 'networkidle' });
   await page.getByLabel('Materiale', { exact: true }).last().fill('Zaino');
   await page.getByLabel('Lo portano i ragazzi').last().check();
-  await page.getByText('+ Aggiungi materiale').click();
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
   await expect(page.locator('table')).toContainText('Zaino · da casa');
   await page.evaluate(() =>
     document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)),
   );
   await page.getByLabel('Cosa resta in mano').fill('Un ricordo della giornata in pattuglia');
   await page.getByLabel('Collaborazione ·').check();
-  await page.getByLabel('Quando decide la pattuglia?').fill('A metà mattina');
-  await page.getByLabel('Esito 1').fill('Esplorare');
-  await page.getByLabel('Esito 2').fill('Costruire');
+  await page.getByLabel('Su cosa decidono?').fill('A metà mattina');
+  await page.getByLabel('Scelta A').fill('Esplorare');
+  await page.getByLabel('Scelta B').fill('Costruire');
   await page.getByLabel('Parlare ·').check();
   await page.getByLabel('Dimostrare ·').check();
   await page.locator('[name=piano_b]').fill('Riparo al coperto');
@@ -314,7 +314,7 @@ test('plan form preserves requirements, supports home materials and checks submi
   await page.evaluate(() =>
     document.querySelectorAll('details.block').forEach((d) => ((d as HTMLDetailsElement).open = true)),
   );
-  await expect(page.getByLabel('Esito 2')).toHaveValue('Costruire');
+  await expect(page.getByLabel('Scelta B')).toHaveValue('Costruire');
   expect((await postCourse(page, { action: 'deliver', tipo: 'completa' })).status()).toBe(400);
 });
 
@@ -430,4 +430,768 @@ test('Keycloak promotion and removal invalidate other sessions and preserve the 
     admins.delete('maestro');
     await other.close();
   }
+});
+
+const TESTO = 'La pattuglia accende il fuoco senza fiammiferi e lo tiene vivo tutta la notte.';
+const barra = (page: Page) => page.locator('.avvisi');
+async function schedaPulita(page: Page) {
+  await db.query(`delete from consegne where corso='ER1'; delete from schede where corso='ER1';
+ delete from versioni_moduli where corso='ER1'; delete from momenti where corso='ER1';
+ delete from materiali where corso='ER1'; delete from capi_corso where corso='ER1';
+ update corsi set principale_candidate=null, specialita=array['Natura'] where codice='ER1'`);
+  await login(page, 'maestro');
+  await page.goto('/?v=scheda', { waitUntil: 'networkidle' });
+}
+const bozze = (page: Page) =>
+  page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('at_bozza')));
+const salvato = async () =>
+  (
+    await db.query(
+      "select dati->>'cosa' as cosa, dati->>'output' as output from schede where corso='ER1'",
+    )
+  ).rows[0];
+
+test('sessione scaduta: il testo resta e si salva dopo il rientro', async ({ page, context }) => {
+  await schedaPulita(page);
+  await context.clearCookies();
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('la sessione è scaduta');
+  await expect(page.locator('[name=cosa]')).toHaveValue(TESTO);
+  expect(await salvato()).toBeUndefined();
+  const [altra] = await Promise.all([
+    context.waitForEvent('page'),
+    barra(page).getByRole('link').click(),
+  ]);
+  await altra.locator('button[name=user][value=maestro]').click();
+  await expect(altra.getByRole('button', { name: 'Esci', exact: true })).toBeVisible();
+  await altra.close();
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  expect(
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('at_bozza'))),
+  ).toEqual([]);
+});
+test('app in riavvio e rete assente: riprova da sola senza perdere niente', async ({
+  page,
+  context,
+}) => {
+  await schedaPulita(page);
+  let giu = true;
+  await page.route('**/*', (r) =>
+    giu && r.request().method() === 'POST'
+      ? r.fulfill({ status: 503, contentType: 'text/plain', body: 'no available server' })
+      : r.continue(),
+  );
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await page.locator('[name=output]').fill('Continuo a scrivere mentre è giù.');
+  giu = false;
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(salvato).toEqual({ cosa: TESTO, output: 'Continuo a scrivere mentre è giù.' });
+  await context.setOffline(true);
+  await page.locator('[name=output]').fill('Scritto in treno, senza campo.');
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await context.setOffline(false);
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(async () => (await salvato()).output).toBe('Scritto in treno, senza campo.');
+});
+test('risposta persa dopo un salvataggio riuscito: nessun falso conflitto', async ({ page }) => {
+  await schedaPulita(page);
+  let persa = 1;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST' || !persa) return r.continue();
+    persa--;
+    await r.fetch();
+    await r.abort();
+  });
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await page.locator('[name=output]').fill('Aggiunta dopo la risposta persa.');
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await expect.poll(salvato).toEqual({ cosa: TESTO, output: 'Aggiunta dopo la risposta persa.' });
+});
+test('pagina chiusa senza salvare: la bozza si ritrova, resiste a chi scrive e si rimette', async ({
+  page,
+  context,
+}) => {
+  await schedaPulita(page);
+  await page.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+  await page.locator('[name=cosa]').fill(TESTO);
+  await page.locator('button', { hasText: /^acqua$/ }).click();
+  await expect(barra(page)).toContainText('copia è al sicuro');
+  await page.close();
+  const nuova = await context.newPage();
+  await nuova.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await expect(barra(nuova)).toContainText('testo non salvato');
+  await expect(nuova.locator('[name=cosa]')).toHaveValue('');
+  // Punto 3: scrivere non cancella la bozza ritrovata, nemmeno ricaricando.
+  await nuova.locator('[name=titolo]').fill('F');
+  await expect.poll(async () => !!(await salvato())).toBe(true);
+  await expect(barra(nuova)).toContainText('testo non salvato');
+  await nuova.reload({ waitUntil: 'networkidle' });
+  await barra(nuova).getByText('Rimetti il testo').click();
+  await expect(nuova.locator('[name=cosa]')).toHaveValue(TESTO);
+  // Punto 14: tornano anche le scelte fatte con i pulsanti.
+  await expect(nuova.locator('button[aria-pressed=true]')).toContainText('acqua');
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  await nuova.reload({ waitUntil: 'networkidle' });
+  await expect(nuova.locator('[name=cosa]')).toHaveValue(TESTO);
+  await expect(barra(nuova)).toHaveCount(0);
+  await expect.poll(() => bozze(nuova)).toEqual([]);
+});
+test('due finestre: nessuna sovrascrive l’altra senza chiedere', async ({ page, context }) => {
+  await schedaPulita(page);
+  const altra = await context.newPage();
+  await altra.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  await page.locator('[name=output]').fill('Secondo salvataggio della stessa finestra.');
+  await expect.poll(async () => (await salvato()).output).toContain('Secondo');
+  await expect(barra(page)).toHaveCount(0);
+  await altra.locator('[name=output]').fill('Dalla seconda finestra.');
+  await expect(barra(altra)).toContainText('modificata in un’altra finestra');
+  // Punto 11: scrivere in una finestra non tocca la bozza dell'altra.
+  const ferme = await bozze(altra);
+  expect(ferme).toHaveLength(1);
+  await page.locator('[name=titolo]').fill('Terzo');
+  await expect(page.locator('form[data-unsaved]')).toHaveCount(0);
+  expect(await bozze(altra)).toEqual(ferme);
+  await barra(altra).getByText('Carico l’altra').click();
+  await expect(altra.locator('[name=cosa]')).toHaveValue(TESTO);
+  // Il testo lasciato non si butta: resta da parte.
+  await expect(barra(altra)).toContainText('è da parte');
+  await barra(altra).getByText('Rimetti il testo').click();
+  await expect(altra.locator('[name=output]')).toHaveValue('Dalla seconda finestra.');
+  await expect.poll(async () => (await salvato()).output).toBe('Dalla seconda finestra.');
+  await page.locator('[name=cosa]').fill('Decido io quale vale, da qui.');
+  await expect(barra(page)).toContainText('modificata in un’altra finestra');
+  await barra(page).getByText('Tengo quella che vedo qui').click();
+  await expect(barra(page)).toHaveCount(0);
+  await expect.poll(async () => (await salvato()).cosa).toBe('Decido io quale vale, da qui.');
+});
+test('punto 1: tanti salvataggi falliti di fila non creano un falso conflitto', async ({ page }) => {
+  test.setTimeout(90000);
+  await schedaPulita(page);
+  await page.locator('[name=titolo]').fill('Prima');
+  await expect.poll(async () => !!(await salvato())).toBe(true);
+  let giu = true,
+    persi = 0;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST' || !giu) return r.continue();
+    // Il primo arriva ma perde la risposta, gli altri non arrivano.
+    if (!persi++) await r.fetch();
+    await r.abort();
+  });
+  for (let i = 0; i < 14; i++) {
+    await page.locator('[name=cosa]').fill(TESTO + ' ' + i);
+    await page.waitForTimeout(1000);
+  }
+  expect(persi).toBeGreaterThan(10);
+  giu = false;
+  await expect(barra(page)).toHaveCount(0, { timeout: 40000 });
+  await expect.poll(async () => (await salvato()).cosa).toBe(TESTO + ' 13');
+});
+test('punto 2: ciò che si scrive mentre un salvataggio è in viaggio resta', async ({ page }) => {
+  test.setTimeout(120000);
+  await schedaPulita(page);
+  await db.query(`insert into momenti(corso,titolo) values('ER1','Fuoco');
+ insert into materiali(corso,nome) values('ER1','Corda'); insert into capi_corso(corso,nome) values('ER1','Ada')`);
+  await page.route('**/*', async (r) => {
+    await new Promise((f) => setTimeout(f, 150));
+    await r.continue();
+  });
+  const parole = Array.from({ length: 24 }, (_, i) => 'parola' + i);
+  const scrivi = async (campo: ReturnType<Page['locator']>, query: string) => {
+    await campo.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    // Come una persona: tasti e basta, senza rimettere il cursore nel campo.
+    for (const [i, parola] of parole.entries()) {
+      await page.keyboard.type((i ? ' ' : '') + parola);
+      await page.waitForTimeout([200, 950, 1100, 1300][i % 4]);
+    }
+    await expect(campo).toHaveValue(parole.join(' '));
+    await expect.poll(async () => (await db.query(query)).rows[0].v).toBe(parole.join(' '));
+  };
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  await scrivi(
+    page.locator('[name=cosa_si_fa]'),
+    "select cosa_si_fa as v from momenti where corso='ER1'",
+  );
+  await scrivi(page.locator('[name=nome]').first(), "select nome as v from materiali where corso='ER1'");
+  await scrivi(
+    page.locator('[name=piano_b]'),
+    "select piano_b->0->>'a' as v from corso_quadro where corso='ER1'",
+  );
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await scrivi(
+    page.locator('[name=note]').first(),
+    "select note as v from capi_corso where corso='ER1'",
+  );
+});
+test('punti 4 e 7: «Tengo quella che vedo qui» tiene davvero quella, e solo contro ciò che ha mostrato', async ({
+  page,
+  context,
+}) => {
+  await schedaPulita(page);
+  await db.query("insert into momenti(corso,titolo) values('ER1','Fuoco')");
+  const altra = await context.newPage();
+  for (const p of [page, altra]) {
+    await p.goto('/?v=corso', { waitUntil: 'networkidle' });
+    await p.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  }
+  const cosa = async () =>
+    (await db.query("select cosa_si_fa from momenti where corso='ER1'")).rows[0].cosa_si_fa;
+  await page.locator('[name=cosa_si_fa]').fill('Testo della prima.');
+  await expect.poll(cosa).toBe('Testo della prima.');
+  await altra.locator('[name=cosa_si_fa]').fill('Testo della seconda.');
+  await expect(barra(altra)).toContainText('modificata in un’altra finestra');
+  await altra.getByLabel('Materiale', { exact: true }).last().fill('Corda');
+  await altra.getByText('+ Aggiungi materiale').click();
+  await expect(altra.locator('table')).toContainText('Corda');
+  await expect(altra.locator('[name=cosa_si_fa]')).toHaveValue('Testo della seconda.');
+  // Punto 7: premuto senza rete, mentre l'altra finestra continua a lavorare.
+  await altra.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+  await barra(altra).getByText('Tengo quella che vedo qui').click();
+  await expect(barra(altra)).toContainText('riprovo da solo');
+  await page.locator('[name=cosa_si_fa]').fill('Lavoro fatto dopo.');
+  await expect.poll(cosa).toBe('Lavoro fatto dopo.');
+  await altra.unroute('**/*');
+  await expect(barra(altra)).toContainText('Quale versione vale?', { timeout: 20000 });
+  expect(await cosa()).toBe('Lavoro fatto dopo.');
+  await barra(altra).getByText('Tengo quella che vedo qui').click();
+  await expect.poll(cosa).toBe('Testo della seconda.');
+  // Punto 10: chi non ha niente in sospeso riceve i dati nuovi e non trova conflitti.
+  await page.getByLabel('Materiale', { exact: true }).last().fill('Telo');
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
+  await expect(page.locator('[name=cosa_si_fa]')).toHaveValue('Testo della seconda.');
+  await page.locator('[name=cosa_si_fa]').fill('E io continuo da qui.');
+  await expect.poll(cosa).toBe('E io continuo da qui.');
+  await expect(barra(page)).toHaveCount(0);
+});
+test('punto 5: le bozze spariscono con «Esci», con un altro utente e quando scadono', async ({
+  page,
+}) => {
+  await schedaPulita(page);
+  await page.route('**/*', (r) =>
+    r.request().method() === 'POST' && !r.request().url().includes('/auth/') ? r.abort() : r.continue(),
+  );
+  await page.locator('[name=cosa]').fill('Chiamare Ada al 0000000');
+  await expect.poll(() => bozze(page)).toHaveLength(1);
+  page.on('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await expect(page.getByText('Accedi con CNGEI')).toBeVisible();
+  expect(await bozze(page)).toEqual([]);
+  const metti = (utente: string, giorni: number) =>
+    page.evaluate(
+      ([u, g]) =>
+        localStorage.setItem(
+          `at_bozza:${u}:ER1:sheet:x`,
+          JSON.stringify({ quando: Date.now() - Number(g) * 864e5, stato: {} }),
+        ),
+      [utente, giorni],
+    );
+  await metti('vecchia', 8);
+  await metti('recente', 1);
+  await page.reload();
+  await expect.poll(() => bozze(page)).toEqual(['at_bozza:recente:ER1:sheet:x']);
+  await page.unroute('**/*');
+  await login(page, 'maestro');
+  await expect.poll(() => bozze(page)).toEqual([]);
+});
+test('punto 6: ripetere un invio rimasto senza risposta non crea doppioni', async ({ page }) => {
+  await schedaPulita(page);
+  await db.query("delete from domande where corso='ER1'");
+  const conta = async (tabella: string) =>
+    (await db.query(`select count(*)::int as n from ${tabella} where corso='ER1'`)).rows[0].n;
+  const perdiUna = async () => {
+    let persa = false;
+    await page.unroute('**/*');
+    await page.route('**/*', async (r) => {
+      if (r.request().method() !== 'POST' || persa) return r.continue();
+      persa = true;
+      await r.fetch();
+      await r.abort();
+    });
+  };
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  const nome = page.getByLabel('Materiale', { exact: true }).last();
+  await perdiUna();
+  await nome.fill('Corda');
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
+  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  expect(await conta('materiali')).toBe(1);
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
+  await expect(page.locator('table')).toContainText('Corda');
+  await expect(barra(page)).toHaveCount(0);
+  await expect(nome).toHaveValue('');
+  expect(await conta('materiali')).toBe(1);
+  // Se intanto il testo è cambiato lo si dice, invece di perdere la correzione.
+  await perdiUna();
+  await nome.fill('Telo');
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
+  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await nome.fill('Telo grande');
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
+  await expect(barra(page)).toContainText('era già arrivato');
+  await expect(nome).toHaveValue('Telo grande');
+  expect(await conta('materiali')).toBe(2);
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await perdiUna();
+  await page.locator('[name=nome]').last().fill('Ada');
+  await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
+  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
+  await expect(barra(page)).toHaveCount(0);
+  expect(await conta('capi_corso')).toBe(1);
+  await page.goto('/?v=domande', { waitUntil: 'networkidle' });
+  await perdiUna();
+  await page.locator('[name=testo]').fill('Quanta legna possiamo usare?');
+  const chiedi = page.locator('form:has([name=testo]) button').last();
+  await chiedi.click();
+  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await chiedi.click();
+  await expect(barra(page)).toHaveCount(0);
+  expect(await conta('domande')).toBe(1);
+});
+const COMPLETA = {
+  titolo: 'Il coraggio del fuoco',
+  cosa: TESTO,
+  output: 'Il fuoco che sanno accendere anche sotto la pioggia.',
+  capacita: 'Niente',
+  portate: 'Niente',
+  fisico: 'Medio',
+  prova_n: 1,
+  prova: 'Una prova di natura',
+  etichette: ['acqua'],
+  domande_livello: [
+    'Hai già acceso un fuoco?',
+    'Lo sai fare senza carta?',
+    'Sai insegnarlo a un altro?',
+  ],
+};
+test('punto 8: «Consegno» senza rete non spegne il salvataggio automatico', async ({ page }) => {
+  await schedaPulita(page);
+  await db.query("insert into schede(corso,dati) values('ER1',$1)", [JSON.stringify(COMPLETA)]);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+  await page.locator('[name=output]').fill('Scritto appena prima di consegnare, senza rete.');
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await page.unroute('**/*');
+  await expect
+    .poll(async () => (await salvato()).output, { timeout: 20000 })
+    .toBe('Scritto appena prima di consegnare, senza rete.');
+  expect((await db.query("select 1 from consegne where corso='ER1'")).rowCount).toBe(0);
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
+  await expect(barra(page)).toHaveCount(0);
+});
+test('consegna arrivata con risposta persa: ciò che si scrive dopo si può copiare', async ({ page }) => {
+  await schedaPulita(page);
+  await db.query("insert into schede(corso,dati) values('ER1',$1)", [JSON.stringify(COMPLETA)]);
+  await page.reload({ waitUntil: 'networkidle' });
+  let persa = false;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST' || persa) return r.continue();
+    persa = true;
+    await r.fetch();
+    await r.abort();
+  });
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await page.locator('[name=output]').fill('Aggiunto dopo aver consegnato.');
+  await expect(barra(page)).toContainText('La consegna era arrivata');
+  await expect(barra(page).locator('textarea')).toHaveValue(/Aggiunto dopo aver consegnato/);
+  await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
+  expect((await db.query("select 1 from consegne where corso='ER1'")).rowCount).toBe(1);
+});
+test('punto 9: se un momento è eliminato altrove il testo resta da copiare, anche ricaricando', async ({
+  page,
+}) => {
+  await schedaPulita(page);
+  await db.query("insert into momenti(corso,titolo) values('ER1','Fuoco')");
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  await db.query("delete from momenti where corso='ER1'");
+  await page.locator('[name=cosa_si_fa]').fill('Un’ora di lavoro.');
+  await expect(barra(page)).toContainText('eliminata in un’altra finestra');
+  await expect(barra(page).locator('textarea')).toHaveValue(/Un’ora di lavoro/);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(barra(page).locator('textarea')).toHaveValue(/Un’ora di lavoro/);
+  await barra(page).getByText('Fatto, chiudi').click();
+  await expect(barra(page)).toHaveCount(0);
+  expect(await bozze(page)).toEqual([]);
+});
+test('punti 15 e 16: avviso onesto, unico per tutti i moduli e piccolo sul telefono', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await schedaPulita(page);
+  await db.query(`insert into momenti(corso,titolo) values('ER1','Fuoco');
+ insert into materiali(corso,nome) values('ER1','Corda'),('ER1','Telo')`);
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  await context.setOffline(true);
+  await page.locator('[name=cosa_si_fa]').fill('a');
+  await page.locator('[name=nome]').nth(0).fill('Corda 2');
+  await page.locator('[name=nome]').nth(1).fill('Telo 2');
+  await expect(barra(page)).toContainText('Il momento «Fuoco»');
+  await expect(barra(page)).toContainText('Il materiale «Corda»');
+  await expect(barra(page)).toContainText('Il materiale «Telo»');
+  await expect(barra(page).locator('.avviso')).toHaveCount(1);
+  expect((await barra(page).boundingBox())!.height).toBeLessThan(800 * 0.35);
+  await context.setOffline(false);
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('piena', 'QuotaExceededError');
+    };
+  });
+  await context.setOffline(true);
+  await page.locator('[name=cosa_si_fa]').fill('b');
+  await expect(barra(page)).toContainText('Non chiudere questa pagina');
+  await expect(barra(page)).not.toContainText('al sicuro');
+  await context.setOffline(false);
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+});
+test('rete che cade subito dopo un salvataggio: il modulo resta e si continua a scrivere', async ({
+  page,
+}) => {
+  await schedaPulita(page);
+  let giu = false;
+  // Il salvataggio passa, da lì in poi non passa più niente.
+  await page.route('**/*', async (r) => {
+    if (giu) return r.abort();
+    const salva = (r.request().postData() ?? '').includes('versione_nuova');
+    await r.continue();
+    if (salva) giu = true;
+  });
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  await page.waitForTimeout(1500);
+  await expect(page.locator('[name=cosa]')).toHaveValue(TESTO);
+  await page.locator('[name=output]').fill('Scritto quando la rete non c’è già più.');
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(page.locator('[name=output]')).toHaveValue('Scritto quando la rete non c’è già più.');
+  await page.unroute('**/*');
+  await expect
+    .poll(async () => (await salvato()).output, { timeout: 20000 })
+    .toBe('Scritto quando la rete non c’è già più.');
+  await expect(barra(page)).toHaveCount(0);
+});
+test('rete ferma, finestre vecchie e Capi Corso', async ({ page, context }) => {
+  test.setTimeout(90000);
+  await schedaPulita(page);
+  let ferma = true;
+  await page.route('**/*', (r) =>
+    ferma && r.request().method() === 'POST' ? new Promise(() => {}) : r.continue(),
+  );
+  await page.locator('[name=cosa]').fill(TESTO);
+  // Una richiesta che non torna mai non blocca il modulo per sempre.
+  await expect(barra(page)).toContainText('riprovo da solo', { timeout: 35000 });
+  ferma = false;
+  await expect.poll(async () => (await salvato())?.cosa, { timeout: 20000 }).toBe(TESTO);
+  // Punto 13: una finestra aperta prima dell'aggiornamento non sovrascrive in silenzio.
+  const vecchia = await postCourse(page, { action: 'plan', piano_b: '', requisiti: '{}' });
+  expect(vecchia.status()).toBe(400);
+  expect((await postCourse(page, { action: 'sheet', cosa: 'sopra' })).status()).toBe(409);
+  expect((await salvato()).cosa).toBe(TESTO);
+  await db.query("insert into capi_corso(corso,nome) values('ER1','Ada')");
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await context.setOffline(true);
+  await page.locator('[name=telefono]').first().fill('0000000');
+  await expect(barra(page)).toContainText('Non chiudere questa pagina');
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('0000000');
+  await context.setOffline(false);
+  await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
+});
+const TASTI = 'Zappa grande con manico di legno';
+const apri = (page: Page) =>
+  page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+const lenta = (page: Page, ms: number) =>
+  page.route('**/*', async (r) => {
+    if (r.request().method() === 'POST') await new Promise((f) => setTimeout(f, ms));
+    await r.continue().catch(() => {});
+  });
+const senzaPost = (page: Page) =>
+  page.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+/** Lascia passare il primo invio che contiene `segno`, poi più niente. */
+const cadeDopo = async (page: Page, segno: string) => {
+  let giu = false;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST') return r.continue();
+    if (giu) return r.abort();
+    if ((r.request().postData() ?? '').includes(segno)) giu = true;
+    await r.continue();
+  });
+};
+test('seconda rilettura 1: cambiando pagina dentro l’app la copia si ritrova', async ({ page }) => {
+  await schedaPulita(page);
+  page.on('dialog', (d) => void d.accept());
+  const vai = async (menu: string, voce: string) => {
+    await page.getByRole('button', { name: menu }).click();
+    await page.locator('.ngm').getByRole('link', { name: voce, exact: true }).click();
+    await expect(page).toHaveURL(voce === 'L’abstract' ? /v=scheda/ : /v=capi/);
+    await page.waitForLoadState('networkidle');
+  };
+  await senzaPost(page);
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect(barra(page)).toContainText('copia è al sicuro');
+  await vai('Il diario di bordo', 'I Capi Corso');
+  await vai('Il diario di bordo', 'L’abstract');
+  await expect(page.locator('[name=cosa]')).toHaveValue('');
+  await expect(barra(page)).toContainText('testo non salvato');
+  await page.locator('[name=titolo]').fill('F');
+  await barra(page).getByText('Rimetti il testo').click();
+  await expect(page.locator('[name=cosa]')).toHaveValue(TESTO);
+  await page.unroute('**/*');
+  await expect.poll(async () => (await salvato())?.cosa, { timeout: 20000 }).toBe(TESTO);
+  // Con la rete buona, uscendo subito dopo aver scritto.
+  await page.locator('[name=output]').fill('Scritto e via.');
+  await vai('Il diario di bordo', 'I Capi Corso');
+  await vai('Il diario di bordo', 'L’abstract');
+  if ((await salvato()).output !== 'Scritto e via.')
+    await barra(page).getByText('Rimetti il testo').click();
+  await expect(page.locator('[name=output]')).toHaveValue('Scritto e via.');
+});
+test('seconda rilettura 2: la carta d’imbarco non cancella ciò che era salvato', async ({ page }) => {
+  await schedaPulita(page);
+  await db.query('delete from equipaggio_profilo');
+  await page.goto('/?v=carta', { waitUntil: 'networkidle' });
+  await cadeDopo(page, 'perche');
+  await page.locator('[name=perche]').fill('Per i ragazzi.');
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  await expect(barra(page)).toContainText('La rete si è fermata subito dopo');
+  await expect(page.locator('[name=perche]')).toHaveValue('Per i ragazzi.');
+  await page.unroute('**/*');
+  await page.locator('[name=posso]').fill('In cucina.');
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  const carta = async () =>
+    (await db.query('select perche, posso, cerco from equipaggio_profilo')).rows[0];
+  await expect.poll(carta).toEqual({ perche: 'Per i ragazzi.', posso: 'In cucina.', cerco: '' });
+  await expect(barra(page)).toHaveCount(0, { timeout: 10000 });
+  // Punto 4, sulla carta: scrivere mentre l'invio è in viaggio.
+  await lenta(page, 1500);
+  await page.locator('[name=cerco]').fill('Una mano');
+  await page.getByRole('button', { name: 'Salva carta' }).click();
+  await page.locator('[name=cerco]').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' con il budget');
+  await expect(barra(page)).toContainText('è ancora qui', { timeout: 15000 });
+  await expect(page.locator('[name=cerco]')).toHaveValue('Una mano con il budget');
+});
+test('seconda rilettura 3: rinominare un materiale o cambiare blocco non toglie il cursore', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await schedaPulita(page);
+  await db.query(`insert into materiali(corso,nome) values('ER1','Accetta'),('ER1','Corda'),('ER1','Telo');
+ insert into momenti(corso,titolo,blocco,ordine) values('ER1','Fuoco','mattino',0),('ER1','Gioco','pomeriggio',1)`);
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  await apri(page);
+  await page.locator('[name=nome]').first().click();
+  await page.keyboard.press('ControlOrMeta+a');
+  for (const [i, parola] of TASTI.split(' ').entries()) {
+    await page.keyboard.type((i ? ' ' : '') + parola);
+    await page.waitForTimeout(1600);
+  }
+  const nomi = async () =>
+    (await db.query("select nome from materiali where corso='ER1' order by nome")).rows.map(
+      (r) => r.nome,
+    );
+  await expect.poll(nomi).toEqual(['Corda', 'Telo', TASTI]);
+  const fuoco = page.locator('.moment', { has: page.locator('summary', { hasText: 'Fuoco' }) });
+  await fuoco.locator('[name=blocco]').selectOption('pomeriggio');
+  await fuoco.locator('[name=cosa_si_fa]').click();
+  for (const parola of TASTI.split(' ')) {
+    await page.keyboard.type(parola + ' ');
+    await page.waitForTimeout(1600);
+  }
+  await expect
+    .poll(
+      async () =>
+        (await db.query("select blocco, cosa_si_fa from momenti where titolo='Fuoco'")).rows[0],
+    )
+    .toEqual({ blocco: 'pomeriggio', cosa_si_fa: TASTI });
+  // Smettendo di scriverci, il momento va al suo posto.
+  await page.locator('h1').first().click();
+  await expect(page.locator('.moment summary').last()).toContainText(/Fuoco|Gioco/);
+  await expect(page.getByRole('heading', { name: 'Mattino · 0 min' })).toBeVisible();
+  await expect(barra(page)).toHaveCount(0);
+});
+test('seconda rilettura 4: ciò che si scrive mentre «Aggiungi» è in viaggio resta', async ({ page }) => {
+  await schedaPulita(page);
+  await db.query("delete from domande where corso='ER1'");
+  await lenta(page, 1500);
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await page.locator('[name=nome]').last().fill('Ada');
+  await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
+  await page.locator('[name=note]').last().fill('Sa cucinare');
+  await expect(barra(page)).toContainText('è ancora qui', { timeout: 15000 });
+  await expect(page.locator('[name=note]').last()).toHaveValue('Sa cucinare');
+  // Ripremendo non nasce una seconda Ada: il nome, già in elenco, non è più nel modulo.
+  await expect(page.locator('[name=nome]').last()).toHaveValue('');
+  await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
+  await page.waitForTimeout(2500);
+  expect((await db.query("select 1 from capi_corso where corso='ER1'")).rowCount).toBe(1);
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  const nome = page.getByLabel('Materiale', { exact: true }).last();
+  await nome.fill('Corda');
+  await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
+  await nome.fill('Corda e telo');
+  await expect(barra(page)).toContainText('è ancora qui', { timeout: 15000 });
+  await expect(page.getByLabel('Materiale', { exact: true }).last()).toHaveValue('Corda e telo');
+  await page.goto('/?v=domande', { waitUntil: 'networkidle' });
+  await page.locator('[name=testo]').fill('Quanta legna possiamo usare?');
+  await page.getByRole('button', { name: 'Pubblica la domanda' }).click();
+  await page.locator('[name=motivo]').fill('Per il fuoco serale');
+  await expect(barra(page)).toContainText('è ancora qui', { timeout: 15000 });
+  await expect(page.locator('[name=motivo]')).toHaveValue('Per il fuoco serale');
+  await expect(page.locator('[name=testo]')).toHaveValue('');
+});
+test('seconda rilettura 5: annullare «Elimina» non ferma il salvataggio', async ({ page }) => {
+  await schedaPulita(page);
+  await db.query("insert into capi_corso(corso,nome) values('ER1','Ada')");
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  page.on('dialog', (d) => void d.dismiss());
+  const note = async () =>
+    (await db.query("select note from capi_corso where corso='ER1'")).rows[0].note;
+  const elimina = page.getByRole('button', { name: 'Elimina' }).first();
+  await page.locator('[name=note]').first().fill('Prima');
+  await elimina.click();
+  await expect.poll(note).toBe('Prima');
+  await senzaPost(page);
+  await page.locator('[name=note]').first().fill('Senza rete');
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await elimina.click();
+  await page.unroute('**/*');
+  await expect.poll(note, { timeout: 20000 }).toBe('Senza rete');
+  await expect(barra(page)).toHaveCount(0);
+});
+test('seconda rilettura 6: dopo la consegna il testo rimasto si può sempre copiare', async ({
+  page,
+  context,
+}) => {
+  const pronta = async () => {
+    await schedaPulita(page);
+    await db.query("insert into schede(corso,dati) values('ER1',$1)", [JSON.stringify(COMPLETA)]);
+    await page.reload({ waitUntil: 'networkidle' });
+  };
+  const copiabile = async (p: Page, testo: RegExp) => {
+    await expect(barra(p).locator('textarea').first()).toHaveValue(testo, { timeout: 15000 });
+    await p.reload({ waitUntil: 'networkidle' });
+    await expect(barra(p).locator('textarea').first()).toHaveValue(testo);
+    await barra(p).getByText('Fatto, chiudi').click();
+    await expect(barra(p)).toHaveCount(0);
+    expect(await bozze(p)).toEqual([]);
+  };
+  await pronta();
+  await lenta(page, 1500);
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await page.locator('[name=output]').fill('Scritto mentre la consegna viaggiava.');
+  await copiabile(page, /mentre la consegna viaggiava/);
+  await page.unroute('**/*');
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await pronta();
+  const altra = await context.newPage();
+  await altra.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
+  await altra.locator('[name=output]').fill('Scritto nell’altra finestra.');
+  // Qui può comparire prima il conflitto: caricando l'altra, il testo resta da copiare.
+  await expect(barra(altra)).toBeVisible();
+  const carica = barra(altra).getByText('Carico l’altra');
+  if (await carica.count()) await carica.click();
+  await copiabile(altra, /nell’altra finestra/);
+});
+test('seconda rilettura 7: un invio rimasto indietro non passa sopra a quello dopo', async ({
+  page,
+}) => {
+  await schedaPulita(page);
+  let ritardato: { url: string; data: string; headers: Record<string, string> } | undefined;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST' || ritardato) return r.continue();
+    ritardato = {
+      url: r.request().url(),
+      data: r.request().postData()!,
+      headers: await r.request().allHeaders(),
+    };
+    await r.abort();
+  });
+  await page.locator('[name=cosa]').fill('Testo vecchio.');
+  await expect(barra(page)).toContainText('riprovo da solo');
+  await page.locator('[name=cosa]').fill(TESTO);
+  await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
+  const headers = { ...ritardato!.headers };
+  delete headers['content-length'];
+  const tardi = await page.request.post(ritardato!.url, { headers, data: ritardato!.data });
+  expect(await tardi.text()).toContain('409');
+  expect((await salvato()).cosa).toBe(TESTO);
+  await page.locator('[name=output]').fill('Continuo senza conflitti.');
+  await expect.poll(async () => (await salvato()).output).toBe('Continuo senza conflitti.');
+  await expect(barra(page)).toHaveCount(0);
+});
+test('seconda rilettura, il resto: quantità, consegna in coda, doppioni, «Esci» con due finestre', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60000);
+  await schedaPulita(page);
+  await db.query(`insert into materiali(corso,nome) values('ER1','Corda');
+ insert into schede(corso,dati) values('ER1','${JSON.stringify(COMPLETA).replaceAll("'", "''")}')`);
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  await lenta(page, 1200);
+  await page.locator('[name=quantita]').first().click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('0');
+  await page.waitForTimeout(1500);
+  await page.keyboard.type(',5');
+  await expect
+    .poll(
+      async () =>
+        (await db.query("select quantita::float as q from materiali where corso='ER1'")).rows[0].q,
+    )
+    .toBe(0.5);
+  await expect(barra(page)).toHaveCount(0, { timeout: 10000 });
+  // La rete cade subito dopo l'aggiunta: ripremere non ne crea un altro.
+  await page.unroute('**/*');
+  await cadeDopo(page, 'addMoment');
+  const aggiungi = page.getByRole('button', { name: '+ Aggiungi un momento · mattino' });
+  await aggiungi.click();
+  await expect(barra(page)).toContainText('non serve ripetere');
+  await page.unroute('**/*');
+  await aggiungi.click();
+  await expect(page.locator('.moment')).toHaveCount(1, { timeout: 15000 });
+  expect((await db.query("select 1 from momenti where corso='ER1'")).rowCount).toBe(1);
+  await aggiungi.click();
+  await expect(page.locator('.moment')).toHaveCount(2);
+  // «Consegno» premuto durante un salvataggio che non riesce: lo si dice.
+  await page.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  let blocca = true;
+  await page.route('**/*', async (r) => {
+    if (r.request().method() !== 'POST' || !blocca) return r.continue();
+    await new Promise((f) => setTimeout(f, 5000));
+    await r.abort();
+  });
+  await page.locator('[name=output]').fill('Pronto per la consegna, davvero pronto.');
+  await expect(page.locator('form[aria-busy]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await expect(barra(page)).toContainText('non è partito', { timeout: 15000 });
+  blocca = false;
+  await expect
+    .poll(async () => (await salvato()).output, { timeout: 20000 })
+    .toBe('Pronto per la consegna, davvero pronto.');
+  await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
+  await expect(page.getByText('Abstract consegnato, in lettura')).toBeVisible();
+  // «Esci» in una finestra: l'altra non tiene più copie.
+  await db.query("delete from consegne where corso='ER1'");
+  const altra = await context.newPage();
+  await altra.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await expect(page.getByText('Accedi con CNGEI')).toBeVisible();
+  await altra.locator('[name=cosa]').fill('Chiamare Ada al 0000000');
+  await expect(barra(altra)).toContainText('Non chiudere questa pagina');
+  expect(await bozze(altra)).toEqual([]);
 });

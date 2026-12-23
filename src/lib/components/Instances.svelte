@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { invio } from '../forms';
   import type { Dashboard } from '../server/dashboard';
   import { euro } from '../domain';
   let { a }: { a: Dashboard } = $props();
@@ -38,7 +38,7 @@
     {@const hi = Math.max(lo, Math.min(16, Math.floor(daily / min)))}
     {@const ideal = Math.min(hi, Math.max(lo, Math.round(daily / ((min + max) / 2))))}
     {@const balanced = c.ragazzi_per_istanza >= min && c.ragazzi_per_istanza <= max}
-    <form method="post" class="panel form" use:enhance>
+    <form method="post" class="panel form" use:invio>
       <input type="hidden" name="corso" value={c.codice} />
       <h3>
         {c.codice} · {c.nome} ·

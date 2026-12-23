@@ -17,6 +17,7 @@ import {
   corsi,
   schede,
   versioni,
+  versioniModuli,
   materiali,
   momenti,
   capi,
@@ -75,7 +76,13 @@ const json = <T>(s: z.ZodType<T>) =>
     })
     .pipe(s);
 
-export async function readCourse(p: Profile, code: string, view: string) {
+// Contenuti e versioni si leggono dalla stessa fotografia: mai un testo vecchio con la versione nuova.
+export const readCourse = (p: Profile, code: string, view: string) =>
+  db.transaction((tx) => leggiCorso(tx, p, code, view), {
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+async function leggiCorso(db: Tx, p: Profile, code: string, view: string) {
   const [c] = await db.select().from(corsi).where(eq(corsi.codice, code));
   if (!c) error(404, 'Corso non trovato');
   const canRead = scope(p, c);
@@ -87,20 +94,25 @@ export async function readCourse(p: Profile, code: string, view: string) {
     view === 'scheda'
       ? await db.select().from(suggerite).where(eq(suggerite.corso, code)).orderBy(suggerite.ordine)
       : [];
-  const [sheet, people, items, agenda, plans, limits] = await Promise.all([
-    db.select({ dati: schede.dati }).from(schede).where(eq(schede.corso, code)),
-    ['capi', 'word'].includes(view)
-      ? db.select().from(capi).where(eq(capi.corso, code)).orderBy(capi.id)
-      : [],
-    ['corso', 'budget', 'word'].includes(view)
-      ? db.select().from(materiali).where(eq(materiali.corso, code)).orderBy(materiali.nome)
-      : [],
-    ['corso', 'word'].includes(view)
-      ? db.select().from(momenti).where(eq(momenti.corso, code)).orderBy(momenti.ordine, momenti.id)
-      : [],
-    ['corso', 'word'].includes(view) ? db.select().from(quadro).where(eq(quadro.corso, code)) : [],
-    ['budget', 'word'].includes(view) ? db.select().from(budget).where(eq(budget.corso, code)) : [],
-  ]);
+  const sheet = await db.select({ dati: schede.dati }).from(schede).where(eq(schede.corso, code));
+  const people = ['capi', 'word'].includes(view)
+    ? await db.select().from(capi).where(eq(capi.corso, code)).orderBy(capi.id)
+    : [];
+  const items = ['corso', 'budget', 'word'].includes(view)
+    ? await db.select().from(materiali).where(eq(materiali.corso, code)).orderBy(materiali.nome)
+    : [];
+  const agenda = ['corso', 'word'].includes(view)
+    ? await db.select().from(momenti).where(eq(momenti.corso, code)).orderBy(momenti.ordine, momenti.id)
+    : [];
+  const plans = ['corso', 'word'].includes(view)
+    ? await db.select().from(quadro).where(eq(quadro.corso, code))
+    : [];
+  const limits = ['budget', 'word'].includes(view)
+    ? await db.select().from(budget).where(eq(budget.corso, code))
+    : [];
+  const versions = canRead
+    ? await db.select().from(versioniModuli).where(eq(versioniModuli.corso, code))
+    : [];
   return {
     c: canRead ? c : { ...c, ragazzi_iscritti: null, principale_candidate: null },
     rows,
@@ -116,8 +128,50 @@ export async function readCourse(p: Profile, code: string, view: string) {
     agenda,
     plan: plans.at(0),
     limit: limits.at(0),
+    versions: Object.fromEntries(versions.map((v) => [v.modulo, v.versione])) as Record<
+      string,
+      string | undefined
+    >,
   };
 }
+
+// I moduli che si salvano da soli dichiarano da quale versione sono partiti. Se intanto il
+// contenuto è cambiato altrove si rifiuta (412), e sceglie chi scrive. La riga del corso è
+// già bloccata, quindi due salvataggi non si incrociano.
+async function claimVersion(tx: Tx, code: string, action: string, id: string, f: FormData) {
+  const modulo = ['sheet', 'plan'].includes(action) ? action : action + ':' + id;
+  const [current] = await tx
+    .select()
+    .from(versioniModuli)
+    .where(and(eq(versioniModuli.corso, code), eq(versioniModuli.modulo, modulo)));
+  const ora = current?.versione ?? '';
+  // Una finestra aperta da prima di questo controllo non dichiara nulla: può salvare solo
+  // finché quella parte non è passata per una finestra aggiornata.
+  const dichiara = f.has('versione_nuova');
+  if (!dichiara && ora && !ora.startsWith('prima:'))
+    error(409, 'L’app è stata aggiornata: copia il tuo testo e ricarica la pagina.');
+  const versione = dichiara
+    ? z
+        .string()
+        .regex(/^[0-9a-f-]{36}:\d{1,6}$/)
+        .parse(f.get('versione_nuova'))
+    : 'prima:' + Date.now();
+  const [ramo, colpo] = ora.split(':');
+  const [serie, questo] = versione.split(':');
+  const nostra = ramo === serie;
+  // Un invio rimasto in viaggio non passa sopra a quello dopo, già salvato.
+  if (nostra && Number(questo) <= Number(colpo)) error(409, 'Invio superato da uno più recente.');
+  if (dichiara && ora !== f.get('versione_base') && !nostra)
+    error(412, { message: 'Modificato in un’altra finestra', versione: ora });
+  await tx
+    .insert(versioniModuli)
+    .values({ corso: code, modulo, versione })
+    .onConflictDoUpdate({
+      target: [versioniModuli.corso, versioniModuli.modulo],
+      set: { versione },
+    });
+}
+const gone = () => error(410, 'Questa voce è stata eliminata in un’altra finestra.');
 
 async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: FormData) {
   const code = c.codice;
@@ -229,6 +283,8 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
   const values = Object.fromEntries(f);
   const updated = { aggiornato_il: new Date().toISOString() };
   const id = f.get('id');
+  if (['sheet', 'plan'].includes(action) || (id && ['moment', 'material', 'staff'].includes(action)))
+    await claimVersion(tx, code, action, String(id), f);
   switch (action) {
     case 'deliver':
       return submit(
@@ -262,12 +318,13 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
           note: text,
         })
         .parse(values);
-      if (where)
-        await tx
+      if (where) {
+        const { rowCount } = await tx
           .update(capi)
           .set({ ...data, ...updated })
           .where(where);
-      else await tx.insert(capi).values({ ...data, corso: code });
+        if (!rowCount) gone();
+      } else await tx.insert(capi).values({ ...data, corso: code });
       return;
     }
     case 'material':
@@ -296,8 +353,10 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
         monouso: natura === 'monouso',
         di_recupero: natura === 'di_recupero',
       };
-      if (where) await tx.update(materiali).set(row).where(where);
-      else await tx.insert(materiali).values({ ...row, corso: code });
+      if (where) {
+        const { rowCount } = await tx.update(materiali).set(row).where(where);
+        if (!rowCount) gone();
+      } else await tx.insert(materiali).values({ ...row, corso: code });
       return;
     }
     case 'plan': {
@@ -348,7 +407,7 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
           .parse(values);
         const sum = data.scaletta.reduce((n, r) => n + r.dur, 0);
         if (sum > 1440) error(400, 'Durata eccessiva');
-        await tx
+        const { rowCount } = await tx
           .update(momenti)
           .set({
             ...data,
@@ -358,6 +417,7 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
             aggiornato_da: p.user_id,
           })
           .where(where);
+        if (!rowCount) gone();
         return;
       }
       const all = await tx

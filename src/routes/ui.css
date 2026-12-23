@@ -1083,9 +1083,9 @@ fieldset:disabled button {
     font-size: 9px;
   }
 }
-form[aria-busy='true'] button {
-  pointer-events: none;
-  opacity: 0.55;
+/* Restano premibili: un clic durante un salvataggio si mette in coda, non si perde. */
+form[aria-busy='true'] button[name] {
+  opacity: 0.7;
 }
 
 .row:has(input[name='da_casa']:checked) .unit-cost {
