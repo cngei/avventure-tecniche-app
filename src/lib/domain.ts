@@ -22,7 +22,6 @@ export type Abstract = Partial<{
   prova_n: number | null;
   domande_livello: string[];
   specialita_collegate: string[];
-  bisogni: string[];
   timbri: Record<string, boolean>;
 }>;
 // «Cosa mettere nello zaino»: solo ciò che è specifico del corso.
@@ -68,14 +67,6 @@ export const labelHelp: Record<Label, string> = {
 };
 export const validLabels = (list?: string[]) =>
   [...new Set(list ?? [])].filter((x): x is Label => (labels as readonly string[]).includes(x));
-// Solo Erranti: i bisogni della pattuglia su cui il Maestro sa lavorare. Nel catalogo la pattuglia ne sceglie fino a due.
-export const BISOGNI_MIN = 3;
-export const BISOGNI_MAX = 5;
-export const BISOGNO_LUNGO = 60;
-export const chiedeBisogni = (ambito: string) => ambito === 'Erranti';
-export const bisogniScritti = (list?: string[]) => [
-  ...new Set((list ?? []).map((x) => x.trim()).filter(Boolean)),
-];
 export const states = ['Da contattare', 'Contattato', 'Ci sta', 'Non può'] as const;
 export function choices(d: Abstract) {
   return (
@@ -85,7 +76,7 @@ export function choices(d: Abstract) {
       : [])
   );
 }
-export function checks(d: Abstract, advisory = true, bisogni = false) {
+export function checks(d: Abstract, advisory = true) {
   const len = (s?: string) => s?.trim().length ?? 0;
   return {
     Titolo: len(d.titolo) >= (advisory ? 3 : 1) && len(d.titolo) <= TITOLO_MAX,
@@ -97,7 +88,6 @@ export function checks(d: Abstract, advisory = true, bisogni = false) {
     'Per partecipare dovete': len(d.capacita) >= (advisory ? 3 : 1) && !capacitaTroppe(d.capacita),
     'Cosa mettere nello zaino': len(d.portate) >= (advisory ? 3 : 1),
     'Tre domande del livello': [0, 1, 2].every((i) => len(d.domande_livello?.[i]) >= 8),
-    ...(bisogni && { 'Almeno tre bisogni': bisogniScritti(d.bisogni).length >= BISOGNI_MIN }),
   };
 }
 export function scope(
