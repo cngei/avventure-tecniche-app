@@ -3,7 +3,7 @@ export const INFO = {
   pianob: [
     'Piano B',
     [
-      'Cosa fai se il programma non regge. Vale per tutto il corso e per tutte le istanze: si scrive una volta sola.',
+      'Che cosa fate se piove, se fa troppo caldo o se manca un materiale? Lo scrivi una volta sola e vale per tutte le istanze.',
       'Deve essere praticabile nello stesso slot orario. È obbligatorio per tutti i corsi, in tutti i contesti. Lo attiva il Responsabile di Contesto.',
       'Pensa a: pioggia o maltempo, caldo eccessivo, ritardo sul programma, materiali mancanti, pochi Capi presenti, un gruppo poco coinvolto, un infortunio.',
     ],
@@ -11,7 +11,7 @@ export const INFO = {
   sicurezza: [
     'Sicurezza',
     [
-      'I rischi del tuo corso e come li gestisci: attrezzi, fuoco, acqua, quota, percorsi. Descrivili in concreto.',
+      'Che cosa può far male a qualcuno nel tuo corso? Pensa ad attrezzi, fuoco, acqua, altezze e sentieri. Per ogni pericolo scrivi che cosa fate per evitarlo.',
       "Il Settore Sicurezza li valida e li inserisce nel Piano d'Emergenza del campo.",
       "Il Capo Corso dell'istanza può fermare il corso in qualsiasi momento in caso di emergenza, e avvisa subito.",
     ],
@@ -71,7 +71,7 @@ export const INFO = {
   output: [
     'Output concreto',
     [
-      'È quello che la pattuglia porta a casa. Si decide prima del campo e si verifica a fine giornata: si vede, c’è o non c’è. Non «hanno imparato».',
+      'È quello che la pattuglia porta a casa. Lo decidi adesso. A fine giornata lo si deve poter vedere: o c’è o non c’è. «Hanno imparato» non basta, perché non si vede.',
       'Deve essere della pattuglia, e la pattuglia deve poterlo raccontare, mostrare o insegnare ad altri, in Reparto. Domanda guida: «Cosa porterò nel mio Reparto grazie a questo corso?»',
       '## Esempi',
       '- Una scaletta di fuoco di bivacco pronta da riusare in Reparto (Fuochismo).',
@@ -155,12 +155,16 @@ export const MODI = [
   ['documentare', 'Documentare', 'foto, disegni, appunti'],
 ];
 export const LIVELLI = [
-  ['consultazione', 'Consultazione', 'Danno un parere, decidi tu. Lo tieni in conto davvero.'],
-  ['collaborazione', 'Collaborazione', 'Decidete insieme, alla pari, su una parte della giornata.'],
+  [
+    'consultazione',
+    'Consultazione',
+    'I ragazzi dicono che cosa pensano. Tu li ascolti davvero e poi decidi.',
+  ],
+  ['collaborazione', 'Collaborazione', 'Decidete insieme una parte della giornata.'],
   [
     'protagonismo',
     'Protagonismo reale',
-    'Decidono loro dentro i confini che hai dichiarato. Tu sostieni.',
+    'Decidono loro. Tu hai detto prima che cosa non si può cambiare.',
   ],
 ];
 

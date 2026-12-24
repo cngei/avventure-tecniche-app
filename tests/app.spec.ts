@@ -44,7 +44,7 @@ test('pending user, protected documents, self-assignment, logout and expiry', as
   await page.getByLabel('Telefono').fill('123456');
   await page.locator('[name=assignment]').selectOption('AV1');
   page.once('dialog', (d) => {
-    expect(d.message()).toContain('non puoi cambiarlo da solo');
+    expect(d.message()).toContain('È proprio il tuo corso?');
     void d.accept();
   });
   await page.getByText('Conferma').click();
@@ -479,7 +479,7 @@ test('sessione scaduta: il testo resta e si salva dopo il rientro', async ({ pag
   await schedaPulita(page);
   await context.clearCookies();
   await page.locator('[name=cosa]').fill(TESTO);
-  await expect(barra(page)).toContainText('la sessione è scaduta');
+  await expect(barra(page)).toContainText('l’app ti ha fatto uscire');
   await expect(page.locator('[name=cosa]')).toHaveValue(TESTO);
   expect(await salvato()).toBeUndefined();
   const [altra] = await Promise.all([
@@ -507,14 +507,14 @@ test('app in riavvio e rete assente: riprova da sola senza perdere niente', asyn
       : r.continue(),
   );
   await page.locator('[name=cosa]').fill(TESTO);
-  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(barra(page)).toContainText('Ci riprovo io');
   await page.locator('[name=output]').fill('Continuo a scrivere mentre è giù.');
   giu = false;
   await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
   await expect.poll(salvato).toEqual({ cosa: TESTO, output: 'Continuo a scrivere mentre è giù.' });
   await context.setOffline(true);
   await page.locator('[name=output]').fill('Scritto in treno, senza campo.');
-  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(barra(page)).toContainText('Ci riprovo io');
   await context.setOffline(false);
   await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
   await expect.poll(async () => (await salvato()).output).toBe('Scritto in treno, senza campo.');
@@ -529,7 +529,7 @@ test('risposta persa dopo un salvataggio riuscito: nessun falso conflitto', asyn
     await r.abort();
   });
   await page.locator('[name=cosa]').fill(TESTO);
-  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(barra(page)).toContainText('Ci riprovo io');
   await page.locator('[name=output]').fill('Aggiunta dopo la risposta persa.');
   await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
   await expect.poll(salvato).toEqual({ cosa: TESTO, output: 'Aggiunta dopo la risposta persa.' });
@@ -573,7 +573,7 @@ test('due finestre: nessuna sovrascrive l’altra senza chiedere', async ({ page
   await expect.poll(async () => (await salvato()).output).toContain('Secondo');
   await expect(barra(page)).toHaveCount(0);
   await altra.locator('[name=output]').fill('Dalla seconda finestra.');
-  await expect(barra(altra)).toContainText('modificata in un’altra finestra');
+  await expect(barra(altra)).toContainText('Hai aperto questa pagina due volte');
   // Punto 11: scrivere in una finestra non tocca la bozza dell'altra.
   const ferme = await bozze(altra);
   expect(ferme).toHaveLength(1);
@@ -588,7 +588,7 @@ test('due finestre: nessuna sovrascrive l’altra senza chiedere', async ({ page
   await expect(altra.locator('[name=output]')).toHaveValue('Dalla seconda finestra.');
   await expect.poll(async () => (await salvato()).output).toBe('Dalla seconda finestra.');
   await page.locator('[name=cosa]').fill('Decido io quale vale, da qui.');
-  await expect(barra(page)).toContainText('modificata in un’altra finestra');
+  await expect(barra(page)).toContainText('Hai aperto questa pagina due volte');
   await barra(page).getByText('Tengo quella che vedo qui').click();
   await expect(barra(page)).toHaveCount(0);
   await expect.poll(async () => (await salvato()).cosa).toBe('Decido io quale vale, da qui.');
@@ -669,7 +669,7 @@ test('punti 4 e 7: «Tengo quella che vedo qui» tiene davvero quella, e solo co
   await page.locator('[name=cosa_si_fa]').fill('Testo della prima.');
   await expect.poll(cosa).toBe('Testo della prima.');
   await altra.locator('[name=cosa_si_fa]').fill('Testo della seconda.');
-  await expect(barra(altra)).toContainText('modificata in un’altra finestra');
+  await expect(barra(altra)).toContainText('Hai aperto questa pagina due volte');
   await altra.getByLabel('Materiale', { exact: true }).last().fill('Corda');
   await altra.getByText('+ Aggiungi materiale').click();
   await expect(altra.locator('table')).toContainText('Corda');
@@ -677,11 +677,11 @@ test('punti 4 e 7: «Tengo quella che vedo qui» tiene davvero quella, e solo co
   // Punto 7: premuto senza rete, mentre l'altra finestra continua a lavorare.
   await altra.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
   await barra(altra).getByText('Tengo quella che vedo qui').click();
-  await expect(barra(altra)).toContainText('riprovo da solo');
+  await expect(barra(altra)).toContainText('Ci riprovo io');
   await page.locator('[name=cosa_si_fa]').fill('Lavoro fatto dopo.');
   await expect.poll(cosa).toBe('Lavoro fatto dopo.');
   await altra.unroute('**/*');
-  await expect(barra(altra)).toContainText('Quale versione vale?', { timeout: 20000 });
+  await expect(barra(altra)).toContainText('Quale tieni?', { timeout: 20000 });
   expect(await cosa()).toBe('Lavoro fatto dopo.');
   await barra(altra).getByText('Tengo quella che vedo qui').click();
   await expect.poll(cosa).toBe('Testo della seconda.');
@@ -743,7 +743,7 @@ test('punto 6: ripetere un invio rimasto senza risposta non crea doppioni', asyn
   await perdiUna();
   await nome.fill('Corda');
   await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
-  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await expect(barra(page)).toContainText('non sappiamo se il testo è arrivato');
   expect(await conta('materiali')).toBe(1);
   await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
   await expect(page.locator('table')).toContainText('Corda');
@@ -754,7 +754,7 @@ test('punto 6: ripetere un invio rimasto senza risposta non crea doppioni', asyn
   await perdiUna();
   await nome.fill('Telo');
   await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
-  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await expect(barra(page)).toContainText('non sappiamo se il testo è arrivato');
   await nome.fill('Telo grande');
   await page.getByRole('button', { name: '+ Aggiungi materiale' }).click();
   await expect(barra(page)).toContainText('era già arrivato');
@@ -764,7 +764,7 @@ test('punto 6: ripetere un invio rimasto senza risposta non crea doppioni', asyn
   await perdiUna();
   await page.locator('[name=nome]').last().fill('Ada');
   await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
-  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await expect(barra(page)).toContainText('non sappiamo se il testo è arrivato');
   await page.getByRole('button', { name: '+ Aggiungi un Capo Corso' }).click();
   await expect(barra(page)).toHaveCount(0);
   expect(await conta('capi_corso')).toBe(1);
@@ -773,7 +773,7 @@ test('punto 6: ripetere un invio rimasto senza risposta non crea doppioni', asyn
   await page.locator('[name=testo]').fill('Quanta legna possiamo usare?');
   const chiedi = page.locator('form:has([name=testo]) button').last();
   await chiedi.click();
-  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await expect(barra(page)).toContainText('non sappiamo se il testo è arrivato');
   await chiedi.click();
   await expect(barra(page)).toHaveCount(0);
   expect(await conta('domande')).toBe(1);
@@ -801,7 +801,7 @@ test('punto 8: «Consegno» senza rete non spegne il salvataggio automatico', as
   await page.route('**/*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
   await page.locator('[name=output]').fill('Scritto appena prima di consegnare, senza rete.');
   await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
-  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await expect(barra(page)).toContainText('non sappiamo se il testo è arrivato');
   await page.unroute('**/*');
   await expect
     .poll(async () => (await salvato()).output, { timeout: 20000 })
@@ -823,7 +823,7 @@ test('consegna arrivata con risposta persa: ciò che si scrive dopo si può copi
     await r.abort();
   });
   await page.getByRole('button', { name: 'Consegno l’abstract' }).click();
-  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await expect(barra(page)).toContainText('non sappiamo se il testo è arrivato');
   await page.locator('[name=output]').fill('Aggiunto dopo aver consegnato.');
   await expect(barra(page)).toContainText('La consegna era arrivata');
   await expect(barra(page).locator('textarea')).toHaveValue(/Aggiunto dopo aver consegnato/);
@@ -875,7 +875,7 @@ test('punti 15 e 16: avviso onesto, unico per tutti i moduli e piccolo sul telef
   });
   await context.setOffline(true);
   await page.locator('[name=cosa_si_fa]').fill('b');
-  await expect(barra(page)).toContainText('Non chiudere questa pagina');
+  await expect(barra(page)).toContainText('non chiudere questa pagina');
   await expect(barra(page)).not.toContainText('al sicuro');
   await context.setOffline(false);
   await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
@@ -897,7 +897,7 @@ test('rete che cade subito dopo un salvataggio: il modulo resta e si continua a 
   await page.waitForTimeout(1500);
   await expect(page.locator('[name=cosa]')).toHaveValue(TESTO);
   await page.locator('[name=output]').fill('Scritto quando la rete non c’è già più.');
-  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(barra(page)).toContainText('Ci riprovo io');
   await expect(page.locator('[name=output]')).toHaveValue('Scritto quando la rete non c’è già più.');
   await page.unroute('**/*');
   await expect
@@ -914,7 +914,7 @@ test('rete ferma, finestre vecchie e Capi Corso', async ({ page, context }) => {
   );
   await page.locator('[name=cosa]').fill(TESTO);
   // Una richiesta che non torna mai non blocca il modulo per sempre.
-  await expect(barra(page)).toContainText('riprovo da solo', { timeout: 35000 });
+  await expect(barra(page)).toContainText('Ci riprovo io', { timeout: 35000 });
   ferma = false;
   await expect.poll(async () => (await salvato())?.cosa, { timeout: 20000 }).toBe(TESTO);
   // Punto 13: una finestra aperta prima dell'aggiornamento non sovrascrive in silenzio.
@@ -926,7 +926,7 @@ test('rete ferma, finestre vecchie e Capi Corso', async ({ page, context }) => {
   await page.goto('/?v=capi', { waitUntil: 'networkidle' });
   await context.setOffline(true);
   await page.locator('[name=telefono]').first().fill('0000000');
-  await expect(barra(page)).toContainText('Non chiudere questa pagina');
+  await expect(barra(page)).toContainText('non chiudere questa pagina');
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('0000000');
   await context.setOffline(false);
   await expect(barra(page)).toHaveCount(0, { timeout: 20000 });
@@ -1088,7 +1088,7 @@ test('seconda rilettura 5: annullare «Elimina» non ferma il salvataggio', asyn
   await expect.poll(note).toBe('Prima');
   await senzaPost(page);
   await page.locator('[name=note]').first().fill('Senza rete');
-  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(barra(page)).toContainText('Ci riprovo io');
   await elimina.click();
   await page.unroute('**/*');
   await expect.poll(note, { timeout: 20000 }).toBe('Senza rete');
@@ -1145,7 +1145,7 @@ test('seconda rilettura 7: un invio rimasto indietro non passa sopra a quello do
     await r.abort();
   });
   await page.locator('[name=cosa]').fill('Testo vecchio.');
-  await expect(barra(page)).toContainText('riprovo da solo');
+  await expect(barra(page)).toContainText('Ci riprovo io');
   await page.locator('[name=cosa]').fill(TESTO);
   await expect.poll(async () => (await salvato())?.cosa).toBe(TESTO);
   const headers = { ...ritardato!.headers };
@@ -1216,7 +1216,7 @@ test('seconda rilettura, il resto: quantità, consegna in coda, doppioni, «Esci
   await page.getByRole('button', { name: 'Esci', exact: true }).click();
   await expect(page.getByText('Accedi con CNGEI')).toBeVisible();
   await altra.locator('[name=cosa]').fill('Chiamare Ada al 0000000');
-  await expect(barra(altra)).toContainText('Non chiudere questa pagina');
+  await expect(barra(altra)).toContainText('non chiudere questa pagina');
   expect(await bozze(altra)).toEqual([]);
 });
 
@@ -1369,7 +1369,7 @@ test('killer 1 e 3: scelto il corso si va dove si vuole, e un corso perso non di
   await expect(page.locator('option[value=AV1]')).toBeDisabled();
   await page.getByText('Conferma').click();
   await expect(barra(page)).toContainText('Corso già assegnato: scegline un altro');
-  await expect(page.getByText('Richiesta inviata')).toHaveCount(0);
+  await expect(page.getByText('Abbiamo ricevuto la tua richiesta')).toHaveCount(0);
   await db.query("delete from profili where email='primo@example.org'");
   await page.reload({ waitUntil: 'networkidle' });
   if (await page.getByLabel('Nome', { exact: true }).count()) {
@@ -1777,7 +1777,7 @@ test('quinto giro A: la carta con gli «a capo» e con una risposta persa si sal
   });
   await campo.fill('Primo invio');
   await salva.click();
-  await expect(barra(page)).toContainText('non sappiamo se è arrivato');
+  await expect(barra(page)).toContainText('non sappiamo se il testo è arrivato');
   await campo.fill('Primo invio, due parole');
   await salva.click();
   await page.waitForTimeout(800);
@@ -2119,4 +2119,11 @@ test('sesto giro 1-4, 8 e 9: nessun testo perso si nasconde e si rimette solo qu
   );
   await page.setViewportSize({ width: 390, height: 800 });
   await db.query("delete from momenti where corso='ER1'; delete from schede where corso='ER1'");
+});
+
+test('testi nuovi: le due date dell’abstract nel calendario', async ({ page }) => {
+  await login(page, 'maestro');
+  await page.goto('/?v=calendario');
+  await expect(page.getByRole('heading', { name: 'Consegna dell’abstract' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Abstract definitivo' })).toBeVisible();
 });

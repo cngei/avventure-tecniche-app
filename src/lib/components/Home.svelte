@@ -87,8 +87,8 @@
           </p>
         </div>{/if}
       <p class="note">
-        Sono 6 timbri, uno per consegna. Quando il pezzo è pronto premi «Consegno»: il timbro si accende
-        e il tuo Responsabile di Contesto riceve una mail.
+        Il lavoro è diviso in sei consegne e ogni consegna ha il suo timbro. Quando una parte è pronta,
+        premi «Consegno». Il timbro si accende e il tuo Responsabile di Contesto riceve una mail.
       </p>
       <a class="kicker" href="/?v=calendario">Le prossime tappe →</a>
       <section class="scad">
@@ -135,8 +135,8 @@
         Prossima consegna · {next.label} entro {dateLabel(next.date)} →
       </a>{/if}
     {#if !mine.stamps.squadra}<a href="/?v=capi">
-        Squadra · {mine.details?.staff} su {mine.capi_corso ?? mine.istanze * 2} Capi Corso. Puoi iniziare
-        a progettare con due Capi.
+        Capi Corso trovati: {mine.details?.staff} su {mine.capi_corso ?? mine.istanze * 2}. Per
+        cominciare a progettare ne bastano due.
       </a>{/if}
     <a href={'/scheda/' + mine.codice} download>Scarica la scheda Word</a>
   </section>

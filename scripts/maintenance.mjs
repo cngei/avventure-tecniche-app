@@ -24,10 +24,8 @@ export async function maintain(client, env) {
   const result = await client.query(
     `
  with moved as (
- update domande d set stato='salita',salita_il=now()
- where stato='aperta' and creata_il <= now()-interval '5 days' and
- (select count(*) from generate_series(d.creata_il+interval '1 day',now(),interval '1 day') day
- where extract(isodow from day)<=5)>=5 returning corso
+ update domande set stato='salita',salita_il=now()
+ where stato='aperta' and creata_il <= now()-interval '5 days' returning corso
  )
  insert into mail_queue(recipient,subject)
  select p.user_id,'Domanda da esaminare · '||m.corso from moved m cross join profili p
