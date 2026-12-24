@@ -2027,6 +2027,8 @@ test('sesto giro 1-4, 8 e 9: nessun testo perso si nasconde e si rimette solo qu
   await db.query("delete from consegne where corso='ER1'; delete from schede where corso='ER1'");
   await db.query("delete from momenti where corso='ER1'; delete from corso_quadro where corso='ER1'");
   await db.query("delete from versioni_moduli where corso='ER1'; delete from storico_corsi");
+  // Il contatore passa da 999 a 1000 a metà della storia: 1000 viene dopo 999, non prima.
+  await db.query("select setval('storico_corsi_id_seq', 980)");
   // Ogni modifica è un salvataggio, tutte in pochi secondi.
   const come = async (sql: string, valori: unknown[] = []) => {
     await db.query('begin');
