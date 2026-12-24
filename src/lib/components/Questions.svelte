@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invio } from '../forms';
   import type { Dashboard } from '../server/dashboard';
-  import { dateLabel } from '../domain';
+  import { dateLabel, PERSO } from '../domain';
   let { a }: { a: Dashboard } = $props();
 </script>
 
@@ -34,6 +34,9 @@
         <span class="kicker">{q.corso} · {nome} {cognome} · {dateLabel(q.creata_il.slice(0, 10))}</span>
         <h3>{q.testo}</h3>
         {#if q.motivo}<p>{q.motivo}</p>{/if}
+        {#if a.p.ruolo === 'admin' && q.corso && q.testo.startsWith(PERSO)}<p>
+            <a href={'/?v=ritrova&c=' + q.corso}>Cerca il testo perso del corso {q.corso} →</a>
+          </p>{/if}
         {#if q.entro}<small>Entro il {dateLabel(q.entro)}</small>{/if}
         {#if q.risposta}<div class="dqr">
             <b>Risposta</b>
