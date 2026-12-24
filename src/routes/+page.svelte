@@ -9,7 +9,8 @@
   import { freschi, paginaDi, persona } from '#lib/dati.ts';
   import { riuscito } from '#lib/avvisi.ts';
   import { apriBozze, togliTutte } from '#lib/bozze.ts';
-  const USCIRE = 'Ci sono modifiche non salvate. Uscire comunque?';
+  const USCIRE =
+    'Hai scritto qualcosa che non è ancora salvato. Se esci, si perde. Vuoi uscire lo stesso?';
   // Le copie si tolgono solo quando l'uscita è decisa: annullando devono restare.
   let esce = false;
   function esci(e: SubmitEvent) {
@@ -23,7 +24,7 @@
     if (
       c &&
       !confirm(
-        `Hai scelto ${c.codice} · ${c.nome}. Da qui in poi non puoi cambiarlo da solo. È il tuo corso?`,
+        `Hai scelto ${c.codice} · ${c.nome}. È proprio il tuo corso? Dopo potranno cambiarlo solo i Responsabili di Area.`,
       )
     )
       cancel();
@@ -150,16 +151,19 @@
       <div class="kicker">Campo Nazionale 2027 · CNGEI</div>
       {#if pending}
         <h1 class="display">Benvenuto <span class="emphasis">a bordo</span></h1>
-        {#if pending.p.revocato}<p>Contatta i Responsabili di Area per una nuova assegnazione.</p>
+        {#if pending.p.revocato}<p>
+            Il tuo corso è cambiato. Scrivi ai Responsabili di Area: ti diranno che cosa fare.
+          </p>
         {:else}
           {#if pending.p.telefono}<p class="note">
-              Richiesta inviata. Attendi l’assegnazione del ruolo oppure scegli un corso libero.
+              Abbiamo ricevuto la tua richiesta. I Responsabili di Area ti daranno un corso. Se
+              nell’elenco vedi il tuo, puoi già sceglierlo.
             </p>{/if}
           <form method="post" class="form" use:invio={scelta} data-tieni>
             <Contacts p={pending.p} />
             <label>
               Il tuo corso<select name="assignment">
-                <option value="">Chiedo un ruolo ai Responsabili di Area</option>
+                <option value="">Il mio corso non c’è: chiedo ai Responsabili di Area</option>
                 {#each pending.courses as c}<option value={c.codice} disabled={c.taken}>
                     {c.codice} · {c.nome}
                     {c.taken ? '· assegnato' : ''}
@@ -180,9 +184,9 @@
         <details>
           <summary>È il tuo primo accesso?</summary>
           <p>
-            Accedi con il tuo account CNGEI. Al ritorno completa i contatti e scegli un corso libero,
-            oppure chiedi un ruolo ai Responsabili di Area. Per recuperare la password usa la pagina di
-            accesso CNGEI.
+            Usa la tessera e la password del portale CNGEI: sono le stesse di sempre. Poi scrivi i tuoi
+            contatti e scegli il tuo corso. Se non ricordi la password, la recuperi dalla pagina in cui
+            si scrive la password.
           </p>
         </details>
       {/if}
