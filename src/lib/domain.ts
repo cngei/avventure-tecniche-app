@@ -324,3 +324,5 @@ export function roleLabel(
   if (ruolo === 'settore') return titolo || 'Responsabile di Settore';
   return '';
 }
+/** Così comincia la richiesta di un Maestro che ha perso un testo. */
+export const PERSO = 'Ho perso un testo. ';

@@ -1,8 +1,9 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { writable } from 'svelte/store';
 
-/** Quanti salvataggi riusciti: la pagina mostra «Salvato» a ognuno. */
-export const salvati = writable(0);
+/** L'ultimo invio riuscito: la pagina ne mostra il testo a ognuno, anche se è uguale a quello di prima. */
+export const riuscito = writable({ testo: '' });
+export const fatto = (testo = 'Salvato') => riuscito.set({ testo });
 
 export type Azione = { nome: string; fai: () => void } | { nome: string; href: string };
 export type Avviso = {
