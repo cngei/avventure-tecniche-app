@@ -31,7 +31,8 @@
     if (!own) return text;
     if (text.startsWith('Esempio, Pionierismo'))
       return `Esempio, ${r.c.nome}: la pattuglia decide ${ex.scelta.cosa}. ${ex.scelta.a}. ${ex.scelta.b}.`;
-    if (text.startsWith('Corso di Cucina, SDG 12')) return `Esempio, corso di ${r.c.nome}: ${ex.sdg}.`;
+    if (text.startsWith('Esempio, Cucina, obiettivo 12'))
+      return `Esempio, corso di ${r.c.nome}: ${ex.sdg}.`;
     return text;
   }
 </script>
@@ -39,7 +40,15 @@
 {#snippet help(key: keyof typeof INFO)}
   <details class="guidance">
     <summary>ⓘ {INFO[key][0]}</summary>
-    {#each INFO[key][1] as paragraph}<p>{paragraphOf(paragraph)}</p>{/each}
+    {#each INFO[key][1] as paragraph}
+      {@const [, segno, forte, testo] = paragraphOf(paragraph).match(
+        /^(## |- )?(?:\*\*(.+?)\*\*)?([^]*)$/,
+      )!}
+      {#if segno === '## '}<p><b>{testo}</b></p>
+      {:else}<p>
+          {#if segno}•&nbsp;{/if}{#if forte}<b>{forte}</b>{/if}{testo}
+        </p>{/if}
+    {/each}
   </details>
 {/snippet}
 <form

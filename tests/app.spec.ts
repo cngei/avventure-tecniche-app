@@ -2127,3 +2127,15 @@ test('testi nuovi: le due date dell’abstract nel calendario', async ({ page })
   await expect(page.getByRole('heading', { name: 'Consegna dell’abstract' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Abstract definitivo' })).toBeVisible();
 });
+
+test('spiegazioni: niente simboli grezzi, né nell’esempio del corso', async ({ page }) => {
+  await login(page, 'maestro');
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  const spiegazioni = page.locator('details.guidance').filter({ hasText: 'ⓘ' });
+  await expect(spiegazioni).toHaveCount(9);
+  for (const testo of await spiegazioni.allTextContents())
+    expect(testo).not.toMatch(/##|\*\*|undefined|^\s*- /m);
+  await expect(spiegazioni.filter({ hasText: 'Benessere e Brave Space' })).toContainText(
+    'avvisa subito il suo Capo Reparto e il Responsabile di Contesto',
+  );
+});
