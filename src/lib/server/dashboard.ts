@@ -251,8 +251,9 @@ export type Dashboard = Awaited<ReturnType<typeof dashboard>>;
 const defaultCalendar: (typeof milestones.$inferSelect)[] = [
   ['2026-12-28', 'Plenaria · prima data', undefined, 'evento'],
   ['2027-01-07', 'Plenaria · seconda data', undefined, 'evento'],
-  ['2027-01-18', 'Verifica dell’abstract', '2027-01-30', 'fase'],
-  ['2027-01-31', 'Consegna dell’abstract'],
+  ['2027-01-18', 'Leggiamo le bozze dell’abstract', '2027-01-23', 'fase'],
+  ['2027-01-24', 'Consegna dell’abstract'],
+  ['2027-01-31', 'Abstract definitivo'],
   ['2027-02-20', 'Prima Scheda di Corso'],
   ['2027-03-07', 'Revisione'],
   ['2027-03-21', 'Scheda completa'],
