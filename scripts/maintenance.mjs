@@ -12,6 +12,15 @@ export async function maintain(client, env) {
   await client.query("set time zone 'Europe/Rome'");
   await client.query('delete from sessions where expires<=now()');
   await client.query("delete from invii where quando<now()-interval '30 days'");
+  // Nomi e telefoni dei Capi Corso tolti restano un mese; gli altri testi fino alla fine del campo.
+  // Se lo storico ha un guasto, le mail devono partire lo stesso.
+  try {
+    await client.query(
+      "delete from storico_corsi where quando<now()-case when tabella='capi_corso' then interval '30 days' else interval '1 year' end",
+    );
+  } catch (e) {
+    console.error('storico_corsi cleanup failed', e);
+  }
   const result = await client.query(
     `
  with moved as (
