@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
 import { createServer } from 'node:http';
 import { demoIssuer } from '../scripts/demo/issuer.ts';
 import pg from 'pg';
@@ -1819,4 +1819,302 @@ test('quinto giro A: con testi su più righe un altro dispositivo vero si vede a
   await expect(altro.getByText('su un altro dispositivo')).toHaveCount(0);
   await altro.context().close();
   await db.query('delete from equipaggio_profilo');
+});
+async function rimettiDa(page: Page, voce: Locator) {
+  await voce.locator('summary').click();
+  await voce.getByRole('button', { name: 'Rimetti questo' }).click();
+  await expect(voce).toHaveCount(0);
+}
+test('ripristino: il Maestro chiede, il Responsabile di Area rimette a posto', async ({
+  page,
+  browser,
+}) => {
+  await db.query("delete from domande; delete from momenti where corso='ER1'");
+  await db.query("delete from consegne where corso='ER1'; delete from schede where corso='ER1'");
+  await db.query("delete from versioni_moduli where corso='ER1'; delete from storico_corsi");
+  const { rows } = await db.query(
+    `insert into momenti(corso,titolo,cosa_si_fa,scaletta) values('ER1','Accendiamo il fuoco','Legna, esca e pazienza','[{"titolo":"Legna","cosa":"Si raccoglie","dur":60}]') returning id`,
+  );
+  await db.query(
+    `insert into schede(corso,dati,stato) values('ER1','{"titolo":"Il titolo buono"}','in_corso')`,
+  );
+  await login(page, 'maestro');
+  await page.goto('/?v=corso', { waitUntil: 'networkidle' });
+  page.on('dialog', (d) => void d.accept());
+  await page.locator('summary').filter({ hasText: 'Accendiamo il fuoco' }).click();
+  await page.getByText('Elimina momento').click();
+  const quanti = async () =>
+    (await db.query("select count(*)::int n from momenti where corso='ER1'")).rows[0].n;
+  await expect.poll(quanti).toBe(0);
+  // L'abstract sovrascritto.
+  await page.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await page.locator('[name=titolo]').fill('Ops');
+  const titolo = async () =>
+    (await db.query("select dati->>'titolo' t from schede where corso='ER1'")).rows[0].t;
+  await expect.poll(titolo).toBe('Ops');
+  await page.getByRole('link', { name: 'Chiedi qui →' }).click();
+  await expect(page.getByText('Rimetti questo')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  await page.locator('[name=testo]').fill('Ieri sera ho eliminato il momento del fuoco');
+  await page.getByText('Chiedi di ritrovarlo').click();
+  await expect(page.locator('.toast')).toContainText('Richiesta inviata');
+  // Resta scritto: chi ha paura non la manda due volte.
+  await expect(page.getByRole('heading', { name: 'Richiesta inviata' })).toBeVisible();
+  await expect(page.getByText('Non serve chiedere di nuovo')).toBeVisible();
+  await expect
+    .poll(async () => (await db.query('select stato,testo from domande')).rows)
+    .toEqual([
+      { stato: 'salita', testo: 'Ho perso un testo. Ieri sera ho eliminato il momento del fuoco' },
+    ]);
+  const { rows: storico } = await db.query('select id,eliminata,autore from storico_corsi order by id');
+  expect(storico[0].eliminata).toBe(true);
+  expect(storico[0].autore).toBeTruthy();
+  // Il Maestro non può farlo da solo, e nemmeno un Responsabile di Contesto.
+  const prova = (p: Page) =>
+    p.request.post('/', {
+      headers: { origin: 'http://127.0.0.1:4117', accept: 'application/json' },
+      form: { action: 'rimetti', corso: 'ER1', id: String(storico[0].id) },
+    });
+  expect(await (await prova(page)).json()).toMatchObject({ type: 'failure', status: 403 });
+  const contesto = await (await browser.newContext()).newPage();
+  await login(contesto, 'ambito');
+  const pagina = await (await contesto.request.get('/?v=ritrova&c=ER1')).text();
+  expect(pagina).toContain('Da questa pagina un Maestro chiede');
+  expect(pagina).not.toContain('Accendiamo il fuoco');
+  expect(await (await prova(contesto)).json()).toMatchObject({ type: 'failure', status: 403 });
+  await contesto.context().close();
+  expect(await quanti()).toBe(0);
+  // Intanto il Maestro ha l'abstract aperto: se ci scrive dopo il ripristino, deve scegliere.
+  await page.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  const admin = await (await browser.newContext()).newPage();
+  await login(admin, 'admin');
+  await admin.goto('/?v=domande', { waitUntil: 'networkidle' });
+  await admin.getByText('Cerca il testo perso del corso ER1').click();
+  const voce = admin.locator('details').filter({ hasText: 'Momento · Accendiamo il fuoco' });
+  await admin.waitForLoadState('networkidle');
+  await expect(admin.getByText('Ieri sera ho eliminato il momento del fuoco')).toBeVisible();
+  await voce.locator('summary').click();
+  await expect(voce).toContainText('Legna, esca e pazienza');
+  await voce.getByText('Rimetti questo').click();
+  await expect.poll(quanti).toBe(1);
+  await expect(voce).toHaveCount(0);
+  const tornato = (await db.query("select * from momenti where corso='ER1'")).rows[0];
+  expect(tornato).toMatchObject({ id: rows[0].id, titolo: 'Accendiamo il fuoco' });
+  expect(tornato.scaletta).toEqual([{ titolo: 'Legna', cosa: 'Si raccoglie', dur: 60 }]);
+  const abstract = admin.locator('details').filter({ hasText: 'Il titolo buono' });
+  await abstract.locator('summary').click();
+  await abstract.getByText('Rimetti questo').click();
+  await expect.poll(titolo).toBe('Il titolo buono');
+  // Ci si può ripensare: anche il testo di adesso è finito nello storico.
+  await expect(admin.locator('details').filter({ hasText: 'Ops' })).toHaveCount(1);
+  await expect(admin.locator('.toast')).toContainText('avvisa il Maestro');
+  await page.locator('[name=cosa]').fill('Scrivo senza sapere del ripristino');
+  await expect(barra(page)).toContainText('un Responsabile di Area ha appena rimesso');
+  expect(await titolo()).toBe('Il titolo buono');
+  await expect(barra(page).getByRole('button').first()).toHaveText('Vedo il testo rimesso');
+  await barra(page).getByText('Vedo il testo rimesso').click();
+  // Il titolo rimesso e la frase appena scritta stanno in campi diversi: restano tutti e due.
+  await expect(page.locator('[name=titolo]')).toHaveValue('Il titolo buono');
+  await expect(page.locator('[name=cosa]')).toHaveValue('Scrivo senza sapere del ripristino');
+  await expect
+    .poll(async () => (await db.query("select dati from schede where corso='ER1'")).rows[0].dati)
+    .toMatchObject({ titolo: 'Il titolo buono', cosa: 'Scrivo senza sapere del ripristino' });
+  await expect(barra(page)).toHaveCount(0);
+  // Se il campo è lo stesso, il testo di chi scriveva si può copiare.
+  await db.query(
+    "update versioni_moduli set versione='rimesso-'||gen_random_uuid()||':1' where corso='ER1' and modulo='sheet'",
+  );
+  await db.query(`update schede set dati=dati||'{"titolo":"Rimesso di nuovo"}' where corso='ER1'`);
+  await page.locator('[name=titolo]').fill('Il titolo che stavo scrivendo');
+  await barra(page).getByText('Vedo il testo rimesso').click();
+  await expect(page.locator('[name=titolo]')).toHaveValue('Rimesso di nuovo');
+  await expect(copiato(page)).toHaveValue('Il titolo che stavo scrivendo');
+  await barra(page).getByText('Fatto, chiudi').click();
+  expect(await titolo()).toBe('Rimesso di nuovo');
+  // Consegnato: si legge soltanto.
+  await db.query("insert into consegne(corso,tipo) values('ER1','abstract')");
+  await admin.reload({ waitUntil: 'networkidle' });
+  await admin.locator('details').filter({ hasText: 'Ops' }).locator('summary').click();
+  await expect(admin.getByRole('button', { name: 'Rimetti questo' })).toHaveCount(0);
+  await admin.context().close();
+  await db.query("delete from consegne where corso='ER1'; delete from domande");
+});
+test('ripristino: materiali, Capi Corso e piano tornano uguali; un guasto dello storico non blocca nessuno', async ({
+  page,
+}) => {
+  await db.query("delete from materiali where corso='ER1'; delete from capi_corso where corso='ER1'");
+  await db.query("delete from corso_quadro where corso='ER1'; delete from momenti where corso='ER1'");
+  await db.query(`insert into momenti(corso,titolo) values('ER1','Uno'),('ER1','Due');
+ insert into materiali(corso,nome,quantita,costo_unitario,base,riutilizzabile,momento_id)
+ select 'ER1','Corda',2.5,1.2,'per_pattuglia',true,id from momenti where titolo='Uno' and corso='ER1';
+ insert into capi_corso(corso,nome,telefono,stato) values('ER1','Capo di prova','000','Ci sta');
+ insert into corso_quadro(corso,sicurezza_rischi,piano_b,requisiti) values('ER1','Il fuoco','[{"s":"","a":"Sotto la tenda"}]','{"modi_dove":"Nel bosco"}');
+ delete from storico_corsi`);
+  const tutto = async () =>
+    (
+      await db.query(`select (select jsonb_agg(to_jsonb(m)-'momento_id') from materiali m where corso='ER1') m,
+ (select jsonb_agg(to_jsonb(c)-'aggiornato_il') from capi_corso c where corso='ER1') c,
+ (select jsonb_agg(to_jsonb(q)-'aggiornato_il') from corso_quadro q where corso='ER1') q`)
+    ).rows[0];
+  const prima = await tutto();
+  // Cambiare solo l'ordine non è un testo perso.
+  await db.query("update momenti set ordine=ordine+1,versione=versione+1 where corso='ER1'");
+  expect((await db.query('select 1 from storico_corsi')).rowCount).toBe(0);
+  await db.query(`delete from materiali where corso='ER1'; delete from capi_corso where corso='ER1';
+ delete from momenti where corso='ER1';
+ update corso_quadro set sicurezza_rischi='',piano_b='[]',requisiti=null where corso='ER1'`);
+  await login(page, 'admin');
+  await page.goto('/?v=ritrova&c=ER1', { waitUntil: 'networkidle' });
+  await expect(page.locator('details').filter({ hasText: 'Capo Corso · Capo di prova' })).toHaveCount(1);
+  await expect(page.locator('details').filter({ hasText: 'Piano del corso · Piano B' })).toContainText(
+    'Sotto la tenda',
+  );
+  const { rows } = await db.query("select id from storico_corsi where tabella='materiali'");
+  for (const pezzo of ['Materiale · Corda', 'Capo Corso · Capo di prova'])
+    await rimettiDa(page, page.locator('details').filter({ hasText: pezzo }));
+  for (const pezzo of ['Sicurezza', 'Piano B', 'Dove si partecipa così'])
+    await rimettiDa(page, page.locator('details').filter({ hasText: 'Piano del corso · ' + pezzo }));
+  const dopo = await tutto();
+  expect(dopo.m).toEqual(prima.m);
+  expect(dopo.c).toEqual(prima.c);
+  expect(dopo.q[0]).toMatchObject({ ...prima.q[0], requisiti: { modi_dove: 'Nel bosco' } });
+  // Un altro corso non pesca da qui.
+  const altro = await page.request.post('/', {
+    headers: { origin: 'http://127.0.0.1:4117', accept: 'application/json' },
+    form: { action: 'rimetti', corso: 'AV1', id: String(rows[0].id) },
+  });
+  expect(await altro.json()).toMatchObject({ type: 'failure', status: 410 });
+  // Se lo storico si guasta, chi scrive salva lo stesso.
+  await db.query('alter table storico_corsi rename to storico_rotto');
+  try {
+    expect((await db.query("update materiali set nome='Spago' where corso='ER1'")).rowCount).toBe(1);
+    expect((await db.query("delete from materiali where corso='ER1'")).rowCount).toBe(1);
+  } finally {
+    await db.query('alter table storico_rotto rename to storico_corsi');
+  }
+  await db.query("delete from capi_corso where corso='ER1'; delete from corso_quadro where corso='ER1'");
+});
+test('abstract in sola lettura: solo le etichette scelte, ognuna col suo nome', async ({ page }) => {
+  await db.query("delete from consegne where corso='ER1'; delete from schede where corso='ER1'");
+  await db.query(
+    `insert into schede(corso,dati,stato) values('ER1','{"titolo":"Prova","etichette":["Raccontare"]}','in_corso')`,
+  );
+  await login(page, 'admin');
+  await page.goto('/?v=scheda&c=ER1', { waitUntil: 'networkidle' });
+  const righe = page.locator('.etichette li');
+  await expect(righe).toHaveCount(1);
+  await expect(righe.first().getByRole('button')).toHaveText('1 · Raccontare');
+  await expect(page.getByText('Il Maestro ne ha scelte 1 su 3')).toBeVisible();
+  const esempio = () =>
+    page
+      .locator('[name=domanda]')
+      .first()
+      .evaluate((el) => getComputedStyle(el, '::placeholder').opacity);
+  expect(await esempio()).toBe('0');
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await login(page, 'maestro');
+  await page.goto('/?v=scheda', { waitUntil: 'networkidle' });
+  await expect(righe).toHaveCount(8);
+  await expect(righe.getByRole('button')).toHaveCount(8);
+  expect(await esempio()).not.toBe('0');
+});
+
+test('sesto giro 1-4, 8 e 9: nessun testo perso si nasconde e si rimette solo quello', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const maestro = (await db.query("select user_id from profili where corso='ER1'")).rows[0].user_id;
+  await db.query("delete from consegne where corso='ER1'; delete from schede where corso='ER1'");
+  await db.query("delete from momenti where corso='ER1'; delete from corso_quadro where corso='ER1'");
+  await db.query("delete from versioni_moduli where corso='ER1'; delete from storico_corsi");
+  // Ogni modifica è un salvataggio, tutte in pochi secondi.
+  const come = async (sql: string, valori: unknown[] = []) => {
+    await db.query('begin');
+    await db.query("select set_config('app.utente',$1,true)", [maestro]);
+    await db.query(sql, valori);
+    await db.query('commit');
+  };
+  const abstract = (x: object) =>
+    come("update schede set dati=dati||$1::jsonb where corso='ER1'", [JSON.stringify(x)]);
+  await db.query(
+    `insert into schede(corso,dati,stato) values('ER1','{"cosa":"La serata la inventate voi, attorno al fuoco"}','in_corso')`,
+  );
+  // A: cancella un campo e continua a scrivere negli altri.
+  await abstract({ cosa: '' });
+  await abstract({ titolo: 'Un titolo nuovo' });
+  await abstract({
+    output: 'Un canzoniere scritto a mano da tutta la pattuglia, con i disegni di ognuno',
+  });
+  const momento = async (titolo: string, cosa: string) =>
+    (
+      await db.query("insert into momenti(corso,titolo,cosa_si_fa) values('ER1',$1,$2) returning id", [
+        titolo,
+        cosa,
+      ])
+    ).rows[0].id;
+  // B: svuota e riscrive più lungo; poi cambia nome.
+  const b = await momento('Accendiamo', 'Legna, esca e pazienza');
+  await come("update momenti set cosa_si_fa='' where id=$1", [b]);
+  await come('update momenti set cosa_si_fa=$2 where id=$1', [
+    b,
+    'Adesso ci scrivo tutta un’altra storia, ben più lunga',
+  ]);
+  await come("update momenti set titolo='Ops' where id=$1", [b]);
+  // C: svuota e poi elimina.
+  const c = await momento('Il gran finale', 'Il canto dell’addio');
+  await come("update momenti set titolo='',cosa_si_fa='' where id=$1", [c]);
+  await come('delete from momenti where id=$1', [c]);
+  // D: un momento eliminato, poi centinaia di modifiche.
+  const d = await momento('Il ponte tibetano', 'Corde e moschettoni');
+  await come('delete from momenti where id=$1', [d]);
+  for (let i = 0; i < 700; i++)
+    await db.query('update momenti set affidato_a=$2 where id=$1', [b, 'Capo numero ' + i]);
+  await login(page, 'admin');
+  await page.goto('/?v=ritrova&c=ER1', { waitUntil: 'networkidle' });
+  const voce = (t: string) => page.locator('details').filter({ hasText: t });
+  await expect(voce('Abstract · Cosa si fa')).toContainText('La serata la inventate voi');
+  await expect(voce('Legna, esca e pazienza')).toContainText('Momento · Ops (prima: Accendiamo)');
+  await expect(voce('Il ponte tibetano')).toHaveCount(1);
+  await expect(voce('Il gran finale')).toHaveCount(1);
+  await expect(voce('Il gran finale')).toContainText('Il canto dell’addio');
+  await expect(voce('Abstract · Cosa si fa')).toContainText('Adesso questo campo è vuoto');
+  // Due Responsabili, la stessa voce: il secondo ha la pagina di prima.
+  const vecchia = await voce('Abstract · Cosa si fa')
+    .locator('input[type=hidden]')
+    .evaluateAll((l) => Object.fromEntries((l as HTMLInputElement[]).map((x) => [x.name, x.value])));
+  await rimettiDa(page, voce('Abstract · Cosa si fa'));
+  const dati = async () => (await db.query("select dati from schede where corso='ER1'")).rows[0].dati;
+  expect(await dati()).toMatchObject({
+    cosa: 'La serata la inventate voi, attorno al fuoco',
+    titolo: 'Un titolo nuovo',
+    output: 'Un canzoniere scritto a mano da tutta la pattuglia, con i disegni di ognuno',
+  });
+  await abstract({ cosa: 'La serata la inventate voi, attorno al fuoco. E poi si canta' });
+  const secondo = await page.request.post('/', {
+    headers: { origin: 'http://127.0.0.1:4117', accept: 'application/json' },
+    form: { action: 'rimetti', ...vecchia },
+  });
+  expect(await secondo.json()).toMatchObject({ type: 'failure', status: 409 });
+  expect((await dati()).cosa).toContain('E poi si canta');
+  // Il testo sostituito da un ripristino si ritrova sempre, anche se è solo un pezzo dell'altro.
+  await come("update momenti set cosa_si_fa='Legna,' where id=$1", [b]);
+  await page.reload({ waitUntil: 'networkidle' });
+  const legna = voce('Legna, esca e pazienza');
+  await legna.locator('summary').click();
+  await legna.getByRole('button', { name: 'Rimetti questo' }).click();
+  await expect(voce('sostituito da un testo rimesso')).toContainText('Legna,');
+  expect((await db.query('select titolo,cosa_si_fa from momenti where id=$1', [b])).rows[0]).toEqual({
+    titolo: 'Ops',
+    cosa_si_fa: 'Legna, esca e pazienza',
+  });
+  // Il gran finale: prima la voce, poi i suoi testi.
+  await voce('Il gran finale').locator('summary').click();
+  await voce('Il gran finale').getByRole('button', { name: 'Rimetti questo' }).click();
+  const canto = voce('Il canto dell’addio').filter({ hasText: 'Cosa si fa · perso il' });
+  await rimettiDa(page, canto);
+  expect((await db.query('select cosa_si_fa from momenti where id=$1', [c])).rows[0].cosa_si_fa).toBe(
+    'Il canto dell’addio',
+  );
+  await page.setViewportSize({ width: 390, height: 800 });
+  await db.query("delete from momenti where corso='ER1'; delete from schede where corso='ER1'");
 });
