@@ -121,7 +121,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
         m.da_casa ? '—' : euro(m.costo_unitario),
         [
           m.da_casa ? 'Da casa' : '',
-          m.riutilizzabile ? 'Riutilizzabile' : m.di_recupero ? 'Di recupero' : 'Monouso',
+          m.riutilizzabile ? 'Si usa ancora' : m.di_recupero ? 'Di recupero' : 'Si butta',
           m.link,
         ]
           .filter(Boolean)
