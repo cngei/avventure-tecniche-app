@@ -12,7 +12,7 @@ type Esito = Parameters<Exclude<Awaited<ReturnType<SubmitFunction>>, void>>[0];
 
 const LOGIN = { nome: 'Rientra (si apre un’altra finestra)', href: '/auth/login' };
 const SCADUTA =
-  'Non salvato: la sessione è scaduta. Rientra, poi torna qui: il salvataggio riparte da solo.';
+  'È passato molto tempo e l’app ti ha fatto uscire. Rientra con il pulsante qui accanto, poi torna su questa pagina: il testo si salva da solo.';
 const ALTRO =
   'in questo browser adesso è entrato un altro account. Rientra con il tuo, poi torna qui: quello che hai scritto c’è ancora.';
 // Oltre, una rete ferma vale come una rete assente.
@@ -47,7 +47,7 @@ const dubbio = (submitter: HTMLElement | null, status?: number) =>
     : status === 401
       ? { testo: 'Non inviato: la sessione è scaduta. Rientra e poi riprova.', azioni: [LOGIN] }
       : {
-          testo: `Nessuna risposta: non sappiamo se è arrivato. Premi di nuovo «${submitter?.textContent?.trim() || 'Invia'}» tra poco: se era già arrivato non si crea un doppione.`,
+          testo: `La rete non ha risposto e non sappiamo se il testo è arrivato. Aspetta un momento e premi di nuovo «${submitter?.textContent?.trim() || 'Invia'}». Non preoccuparti: non si salva due volte.`,
         };
 const GIA_ARRIVATO =
   'Il primo invio era già arrivato, con il testo che c’era allora: lo trovi in elenco. Quello che hai cambiato dopo è ancora qui e non è stato inviato.';
@@ -337,7 +337,7 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     else
       avvisi.set(form, {
         nome: o.nome,
-        testo: 'Non ancora salvato: c’è un campo da completare o da correggere.',
+        testo: 'Non riesco a salvare perché in un campo manca qualcosa. Te lo mostro.',
         azioni: [{ nome: 'Mostra il campo', fai: mostra }],
       });
   }
@@ -373,7 +373,9 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     failed = true;
     retry = setTimeout(now, Math.min(30, 3 * 2 ** attempts++) * 1000);
     if (esplicita) return;
-    const dove = copia ? ' Una copia è al sicuro in questo browser.' : ' Non chiudere questa pagina.';
+    const dove = copia
+      ? ' Intanto una copia è al sicuro su questo dispositivo.'
+      : ' Intanto non chiudere questa pagina.';
     avvisi.set(form, {
       nome: o.nome,
       ...(status === ALTRO_ACCOUNT
@@ -381,7 +383,9 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
         : status === 401
           ? { testo: SCADUTA + dove, azioni: [LOGIN] }
           : {
-              testo: 'Non salvato, riprovo da solo: l’app o la rete non rispondono.' + dove,
+              testo:
+                'La rete non risponde e il testo non è ancora salvato. Ci riprovo io, tu puoi continuare a scrivere.' +
+                dove,
               azioni: [{ nome: 'Riprova ora', fai: now }],
             }),
     });
@@ -477,7 +481,7 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     chiedi(
       rimesso
         ? 'Non salvato: un Responsabile di Area ha appena rimesso qui un testo che era andato perso. Guardalo prima di continuare: quello che hai appena scritto non si perde. Se invece tieni la versione che vedi qui, il testo rimesso sparisce di nuovo.'
-        : 'Non salvato: questa parte è stata modificata in un’altra finestra o su un altro dispositivo. Se tieni quella che vedi qui, ciò che hai scritto nell’altra si perde. Quale versione vale?',
+        : 'Hai aperto questa pagina due volte e i due testi sono diversi. Puoi tenerne uno solo e l’altro si perde. Quale tieni?',
     );
   }
   function offri(bozze: Awaited<ReturnType<typeof trovaBozze>>, motivo?: string) {

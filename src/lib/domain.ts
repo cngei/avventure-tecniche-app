@@ -203,7 +203,7 @@ export const stages = [
   {
     key: 'abstract',
     label: 'Abstract',
-    date: '2027-01-31',
+    date: '2027-01-24',
     view: 'scheda',
     button: 'Consegno l’abstract',
   },
