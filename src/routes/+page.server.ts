@@ -1,6 +1,6 @@
 import { error, fail, isHttpError } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z, ZodError } from 'zod';
 import { db, type Tx } from '#lib/server/db.ts';
 import { invii, profili } from '#lib/server/schema.ts';
@@ -74,6 +74,7 @@ export const actions = {
         const [stored] = await tx.select().from(profili).where(eq(profili.user_id, id)).for('update');
         if (!stored || stored.keycloak_admin !== locals.profile?.keycloak_admin) error(401);
         const p = effectiveProfile(stored);
+        await tx.execute(sql`select set_config('app.utente', ${id}, true)`);
         gia = await ripetuto(tx, id, f);
         if (gia) return;
         if (action === 'profile') return updateProfile(tx, p, f);
@@ -82,7 +83,8 @@ export const actions = {
         if (action === 'numeri') return saveNumbers(tx, p, f);
         if (action === 'title') return setTitle(tx, p, f);
         if (action === 'bio') return saveBio(tx, p.user_id, f);
-        if (['ask', 'answer', 'escalate', 'vote'].includes(action)) return question(tx, p, action, f);
+        if (['ask', 'perso', 'answer', 'escalate', 'vote'].includes(action))
+          return question(tx, p, action, f);
         return changeCourse(tx, p, action, f);
       });
       if (removed) await removePhoto(removed);

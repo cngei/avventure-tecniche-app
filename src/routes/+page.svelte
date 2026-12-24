@@ -7,7 +7,7 @@
   import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { freschi, paginaDi, persona } from '#lib/dati.ts';
-  import { salvati } from '#lib/avvisi.ts';
+  import { riuscito } from '#lib/avvisi.ts';
   import { apriBozze, togliTutte } from '#lib/bozze.ts';
   const USCIRE = 'Ci sono modifiche non salvate. Uscire comunque?';
   // Le copie si tolgono solo quando l'uscita è decisa: annullando devono restare.
@@ -46,6 +46,7 @@
   import Crew from '#lib/components/Crew.svelte';
   import Questions from '#lib/components/Questions.svelte';
   import Library from '#lib/components/Library.svelte';
+  import Ritrova from '#lib/components/Ritrova.svelte';
   import Admin from '#lib/components/Admin.svelte';
   import Calendar from '#lib/components/Calendar.svelte';
   let { data, form }: PageProps = $props();
@@ -88,6 +89,7 @@
         ['capi', 'I Capi Corso'],
         ['budget', 'Il budget'],
         ['domande', 'Le domande'],
+        ['ritrova', role === 'admin' ? 'Ritrova un testo' : 'Ho perso un testo'],
       ],
       ['Il punto carta', ['calendario', 'Il calendario'], ['riunioni', 'Le riunioni']],
       [
@@ -100,7 +102,7 @@
       ],
     ] as const;
     const [island, route, diary, calendar, bridge] = links;
-    const courses = ['I corsi', diary[1], diary[2], diary[3], diary[4]] as const;
+    const courses = ['I corsi', diary[1], diary[2], diary[3], diary[4], diary[6]] as const;
     return teacher
       ? [island, route, diary, calendar, ['La plancia', bridge[4]] as const]
       : [bridge, courses, island, route, calendar];
@@ -109,6 +111,7 @@
     const role = app?.p.ruolo;
     if (role === 'settore' && ['domande', 'capi', 'po', 'spunti'].includes(key)) return false;
     if (role === 'ambito' && key === 'spunti') return false;
+    if (key === 'ritrova') return role === 'maestro' || role === 'admin';
     if (key === 'passaporto') return role === 'maestro';
     if (key === 'cruscotto') return role !== 'maestro';
     if (key === 'persone') return role === 'admin' || role === 'settore';
@@ -120,7 +123,7 @@
     mostra(form?.message ?? (form?.success ? 'Salvato' : ''));
   });
   $effect(() => {
-    if ($salvati) mostra('Salvato');
+    if ($riuscito.testo) mostra($riuscito.testo);
   });
   $effect(() => {
     if (!message.testo) return;
@@ -226,6 +229,7 @@
       {:else if ['scheda', 'corso', 'capi', 'budget'].includes(app.view)}
         {#key app.course?.c.codice}<Course a={app} />{/key}
       {:else if ['equipaggio', 'rubrica', 'carta'].includes(app.view)}<Crew a={app} />
+      {:else if app.view === 'ritrova'}<Ritrova a={app} />
       {:else if app.view === 'domande'}<Questions a={app} />
       {:else if ['persone', 'cruscotto', 'istanze'].includes(app.view)}<Admin a={app} />
       {:else if ['calendario', 'riunioni', 'numeri'].includes(app.view)}<Calendar a={app} />
