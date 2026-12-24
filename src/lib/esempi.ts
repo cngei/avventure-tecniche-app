@@ -15,7 +15,7 @@ export const esempiCorso: Record<string, Esempio> = {
     scelta: {
       cosa: 'di cosa parlerà la serata (un momento vero del sottocampo o una storia inventata)',
       a: 'Se sceglie un momento vero del sottocampo: le scene nascono da cose successe e serve intervistare i compagni',
-      b: 'Se sceglie una storia inventata: servono personaggi e costumi, e si prova di più la parte recitata',
+      b: 'Se sceglie una storia inventata: servono personaggi e costumi e si prova di più la parte recitata',
     },
     modi: 'chi non vuole recitare cura la scenografia e il tempo di scena, chi ama il palco conduce i canti',
     sdg: 'SDG 11 (comunità sostenibili): la serata racconta il sottocampo e lo fa sentire più unito',
@@ -29,7 +29,7 @@ export const esempiCorso: Record<string, Esempio> = {
     output: 'Un menù deciso dalla pattuglia e due ricette provate, scritte nel quaderno di pattuglia',
     scelta: {
       cosa: 'che menù cucinare (uno veloce con poca legna o uno più elaborato con tempi lunghi)',
-      a: 'Se sceglie il menù veloce: si lavora sul fuoco corto e sui tempi di cottura, e si prova una ricetta in più',
+      a: 'Se sceglie il menù veloce: si lavora sul fuoco corto e sui tempi di cottura e si prova una ricetta in più',
       b: 'Se sceglie il menù elaborato: servono i turni in cucina e la conservazione degli ingredienti, con una ricetta sola',
     },
     modi: 'chi non ama stare ai fornelli calcola le quantità e scrive il menù, chi cucina tiene il tempo di cottura',
@@ -48,7 +48,7 @@ export const esempiCorso: Record<string, Esempio> = {
       b: 'Se sceglie la catasta: si misura quanto dura la brace e ci si cucina sopra',
     },
     modi: 'chi parla meno tiene il tempo e annota quanto dura ogni fuoco, chi ha più esperienza insegna la tecnica agli altri',
-    sdg: 'SDG 15 (vita sulla terra): si usa poca legna, raccolta solo da terra, e si spegne senza lasciare tracce',
+    sdg: 'SDG 15 (vita sulla terra): si usa poca legna, raccolta solo da terra e si spegne senza lasciare tracce',
     att: {
       titolo: 'La serata dei fuochi del Reparto',
       obiettivi: 'Due o tre obiettivi concreti. Per esempio: accendere il fuoco con un solo fiammifero; capire perché la legna si dispone così',
@@ -59,7 +59,7 @@ export const esempiCorso: Record<string, Esempio> = {
     output: 'La pianta del sottocampo ridisegnata e la lista delle migliorie fatte dalla pattuglia',
     scelta: {
       cosa: 'come organizzare il loro angolo (tutto vicino alle tende o con una zona comune più lontana)',
-      a: 'Se sceglie tutto vicino alle tende: si lavora su riordino e scolo dell’acqua, e la cucina si sposta vicino',
+      a: 'Se sceglie tutto vicino alle tende: si lavora su riordino e scolo dell’acqua e la cucina si sposta vicino',
       b: 'Se sceglie la zona comune lontana: servono percorsi segnati e un riparo dal sole, con più teli',
     },
     modi: 'chi disegna bene fa la pianta, chi è forte sposta i pesi, chi ama parlare presenta la scelta agli altri',
@@ -89,8 +89,8 @@ export const esempiCorso: Record<string, Esempio> = {
     output: 'Un patto di pattuglia sul benessere, scritto dai ragazzi',
     scelta: {
       cosa: 'su quale abitudine fare il patto (dormire meglio o gestire la stanchezza e il caldo)',
-      a: 'Se sceglie dormire meglio: si lavora su rumore, orari e sistemazione della tenda, e si scrivono tre regole',
-      b: 'Se sceglie stanchezza e caldo: si lavora su acqua, pause e ritmo, e si scrivono tre regole',
+      a: 'Se sceglie dormire meglio: si lavora su rumore, orari e sistemazione della tenda e si scrivono tre regole',
+      b: 'Se sceglie stanchezza e caldo: si lavora su acqua, pause e ritmo e si scrivono tre regole',
     },
     modi: 'chi parla meno scrive il patto su un cartellone, chi ama parlare lo presenta agli altri',
     sdg: 'SDG 3 (salute e benessere): il patto si usa davvero per tutto il resto del campo',
@@ -165,7 +165,7 @@ export const esempiCorso: Record<string, Esempio> = {
     scelta: {
       cosa: 'di cosa parla il video (un momento del campo o una storia inventata)',
       a: 'Se sceglie un momento del campo: si fanno interviste e riprese dal vero, con una sceneggiatura più corta',
-      b: 'Se sceglie una storia inventata: servono sceneggiatura e storyboard, e si ripetono le riprese',
+      b: 'Se sceglie una storia inventata: servono sceneggiatura e storyboard e si ripetono le riprese',
     },
     modi: 'chi sta davanti fa l’attore, chi preferisce non apparire gira, monta o scrive la sceneggiatura',
     sdg: 'SDG 4 (istruzione di qualità): il video racconta una cosa imparata in modo che un altro Reparto possa rifarla',
@@ -180,7 +180,7 @@ export const esempiCorso: Record<string, Esempio> = {
     scelta: {
       cosa: 'quale situazione provare per prima (una ferita o una distorsione)',
       a: 'Se sceglie la ferita: si prova a pulire e medicare con la cassetta e con materiali di fortuna',
-      b: 'Se sceglie la distorsione: si prova la fasciatura e come muovere un compagno, e si decide quando chiamare aiuto',
+      b: 'Se sceglie la distorsione: si prova la fasciatura e come muovere un compagno e si decide quando chiamare aiuto',
     },
     modi: 'chi non vuole fare il soccorritore fa l’infortunato o chiama aiuto con la scheda, chi è sicuro guida l’intervento',
     sdg: 'SDG 3 (salute e benessere): la pattuglia sa cosa fare e controlla la cassetta prima di ogni uscita',
@@ -300,7 +300,7 @@ export const esempiCorso: Record<string, Esempio> = {
     scelta: {
       cosa: 'quale gioco in acqua inventare (una staffetta o un percorso a ostacoli)',
       a: 'Se sceglie la staffetta: si prova a passare un oggetto da canoa a canoa e si fissano le regole di sicurezza',
-      b: 'Se sceglie il percorso a ostacoli: servono boe e regole di precedenza, e si misura il tempo',
+      b: 'Se sceglie il percorso a ostacoli: servono boe e regole di precedenza e si misura il tempo',
     },
     modi: 'chi è meno sicuro in acqua segna le boe e tiene il fischietto, chi è più sicuro guida il percorso con l’istruttore',
     sdg: 'SDG 14 (vita sott’acqua): si pagaia senza disturbare chi vive nell’acqua e si raccoglie ciò che si trova',
@@ -315,7 +315,7 @@ export const esempiCorso: Record<string, Esempio> = {
     scelta: {
       cosa: 'come raccontare la grotta (con una mappa o con un racconto)',
       a: 'Se sceglie la mappa: si misura con la guida e si disegnano le sale e i passaggi',
-      b: 'Se sceglie il racconto: si scrive cosa si è visto e sentito, e ognuno scrive un pezzo',
+      b: 'Se sceglie il racconto: si scrive cosa si è visto e sentito e ognuno scrive un pezzo',
     },
     modi: 'ognuno ha un ruolo: chi tiene i tempi, chi rileva le misure, chi guida il gruppo con l’esperto, chi custodisce l’attrezzatura',
     sdg: 'SDG 15 (vita sulla terra): in grotta non si tocca e non si porta via niente',
