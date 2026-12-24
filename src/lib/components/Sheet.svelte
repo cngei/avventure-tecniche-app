@@ -285,11 +285,15 @@
       "Le etichette sono stampate sulla carta del tuo corso. Le pattuglie le usano per trovare corsi che stanno bene insieme: per esempio, tre corsi che hanno tutti «Raccontare». Scegli solo quelle che i ragazzi riconoscerebbero alla fine della giornata. Se metti un'etichetta perché suona bene, la pattuglia cercherà nel corso una cosa che non c'è. Spunta per prima l'etichetta che descrive meglio il corso: nell’Impresa di Pattuglia conta di più delle altre due.",
     )}
     <p class="note">
-      Scegli un’etichetta se, nel tuo corso, la pattuglia fa davvero quello che c’è scritto accanto. Ne
-      hai scelte {tags.length} su {ETICHETTE_PER_CORSO}.
+      {#if r.editable}Scegli un’etichetta se, nel tuo corso, la pattuglia fa davvero quello che c’è
+        scritto accanto. Ne hai scelte {tags.length} su {ETICHETTE_PER_CORSO}.
+      {:else if tags.length}{a.p.ruolo === 'maestro' ? 'Ne hai scelte' : 'Il Maestro ne ha scelte'}
+        {tags.length} su {ETICHETTE_PER_CORSO}. Nel corso la pattuglia fa questo:
+      {:else}Le etichette non sono ancora state scelte.{/if}
     </p>
     <ul class="etichette">
-      {#each labels as t}<li>
+      <!-- Chi legge soltanto vede le etichette scelte: i pulsanti spenti sono nascosti. -->
+      {#each r.editable ? labels : validLabels(tags) as t (t)}<li>
           <button
             class="btn sm"
             class:alt={!tags.includes(t)}

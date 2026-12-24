@@ -218,4 +218,9 @@
       <a href={'/?v=corso&c=' + c.codice}>Materiali del corso →</a>
     </section>
   {/if}
+  {#if a.p.ruolo === 'admin'}<p>
+      <a href={'/?v=ritrova&c=' + c.codice}>Ritrova un testo di questo corso →</a>
+    </p>{:else if a.p.ruolo === 'maestro' && a.p.corso === c.codice}<p>
+      Hai cancellato qualcosa per sbaglio? Si può recuperare. <a href="/?v=ritrova">Chiedi qui →</a>
+    </p>{/if}
 {:else}<p>Nessun corso da mostrare.</p>{/if}

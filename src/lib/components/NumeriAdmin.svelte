@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invio } from '../forms';
-  import { salvati } from '../avvisi';
+  import { fatto } from '../avvisi';
   import { aggiorna } from '../dati';
   import type { Dashboard } from '../server/dashboard';
   import { INPUTS, RULES, derive, type InputKey } from '../numeri';
@@ -46,7 +46,7 @@
       use:invio={() =>
         async ({ update, result }) => {
           if (result.type !== 'success') return update({ reset: false });
-          salvati.update((n) => n + 1);
+          fatto();
           await aggiorna();
           draft = {};
         }}

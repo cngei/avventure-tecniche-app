@@ -1058,6 +1058,10 @@ fieldset:disabled :is(input, textarea, select) {
   opacity: 1;
   -webkit-text-fill-color: var(--ink);
 }
+/* In sola lettura un esempio sembrerebbe scritto dal Maestro: un campo vuoto deve sembrare vuoto. */
+fieldset:disabled ::placeholder {
+  opacity: 0;
+}
 fieldset:disabled button {
   display: none;
 }

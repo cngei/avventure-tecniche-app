@@ -32,6 +32,7 @@ import { approved, type Profile } from './auth';
 
 import { submit, review } from './deliveries';
 import { enroll } from './enrollment';
+import { rimetti } from './storico';
 import { MODI, LIVELLI } from '../planning';
 const text = z.string().trim().max(8000);
 const amount = z
@@ -285,6 +286,7 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
   if (action === 'review') return review(tx, p, c, rows, f);
   if (delivered(rows, 'congelato')) error(409, 'Corso congelato');
   if (action === 'instances' && p.ruolo === 'admin') return enroll(tx, c, f);
+  if (action === 'rimetti') return rimetti(tx, p, c, rows, f);
   if (p.ruolo !== 'maestro') error(403, 'Sola lettura');
   const values = Object.fromEntries(f);
   const updated = { aggiornato_il: new Date().toISOString() };
