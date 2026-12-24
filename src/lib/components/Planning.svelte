@@ -71,7 +71,7 @@
         m.nome.trim() +
         (m.da_casa ? ' · da casa' : '') +
         ' · ' +
-        (m.riutilizzabile ? 'riutilizzabile' : m.di_recupero ? 'di recupero' : 'monouso');
+        (m.riutilizzabile ? 'si usa ancora' : m.di_recupero ? 'di recupero' : 'si butta');
       const key = name.toLowerCase();
       const prev = groups.get(key);
       const row = cost(m, c);
@@ -96,12 +96,12 @@
   </p>
   {#if c.ambito === 'Avamposto'}
     <p class="note">
-      <strong>Il termine delle 16:30 è vincolante e non si può sforare:</strong> dopo i ragazzi devono spostarsi
-      per le attività successive (Agorà). Il time table deve chiudersi entro quell'ora.
+      <strong>Alle 16:30 si finisce, senza eccezioni:</strong> i ragazzi devono spostarsi per l’attività che
+      viene dopo, l’Agorà.
     </p>
   {/if}
   <label>
-    Inizio giornata · anteprima su questo dispositivo<input
+    A che ora si comincia? (È solo una prova: la vedi solo tu, su questo dispositivo.)<input
       type="time"
       value={begin || clock(dayBounds(c.ambito).start)}
       onchange={(e) => {
@@ -114,11 +114,11 @@
       }}
     />
   </label>
-  <h2 class="h2">Il time table del corso</h2>
+  <h2 class="h2">L’orario della giornata</h2>
   <p class="note">
     {r.agenda.length
-      ? 'Si compone da solo mentre aggiungi i momenti, dentro gli orari fissi. In rosso quello che non li rispetta.'
-      : 'Quando aggiungi i momenti, qui compare il time table della giornata.'}
+      ? 'Aggiungi le attività una alla volta: l’app calcola gli orari da sola. Se un’attività finisce sopra il pranzo o oltre la fine della giornata, la vedi in rosso.'
+      : 'Quando aggiungi i momenti, qui compare l’orario della giornata.'}
   </p>
   <div class="list">
     {#each timetable(r.agenda, c.ambito, begin) as t}
@@ -162,9 +162,9 @@
 {/each}
 <h2 class="h2">Materiali del corso</h2>
 <p class="note">
-  Valgono per tutto il corso, non per un momento solo. Quantità per <b>una</b> istanza. Metti il link dove
-  si compra (anche Amazon) e il costo di un pezzo: i totali li calcola l’app. Se un materiale lo portano i
-  ragazzi da casa, spunta la casella: non entra nel budget.
+  Scrivi qui tutto quello che serve al corso. Conta quanti pezzi servono a <b>una sola</b> istanza: a moltiplicare
+  ci pensa l’app. Metti il link di un negozio, anche Amazon, e il prezzo di un pezzo. Se un oggetto lo portano
+  i ragazzi, spunta la casella e non entrerà nella spesa.
 </p>
 <p class="note">
   Da casa arriva solo quello che è scritto in «Cosa mettere nello zaino» nell’abstract:
@@ -178,8 +178,8 @@
 <section class="panel scroll">
   <h2 class="h2">Totali per tutto il campo</h2>
   <p class="note">
-    Riutilizzabile = serve una volta per istanza. Monouso, di recupero e il resto si rinnovano ogni
-    giorno ({c.giorni}).
+    Quello che si usa ancora si compra una volta sola per ogni istanza. Tutto il resto serve nuovo ogni
+    giorno.
   </p>
   {#if !totals.length}<p class="note">
       Quando aggiungi i materiali, qui compaiono i totali per tutto il campo.

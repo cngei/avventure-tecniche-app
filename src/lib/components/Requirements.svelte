@@ -86,7 +86,7 @@
         </label>
       </details>
       <details class="block">
-        <summary>Livello di protagonismo</summary>
+        <summary>Chi decide, durante il corso?</summary>
         {@render help('livello')}
         <Spunti {a} ids={['protagonismo']} mini label="Protagonismo" />
         <p class="note">
@@ -102,7 +102,8 @@
         <summary>Scelta reale della pattuglia</summary>
         {@render help('scelta')}
         <p class="note">
-          Qualunque livello tu abbia scelto, in un momento la pattuglia decide davvero. Esempio,
+          C’è almeno un momento in cui la pattuglia sceglie. E la giornata cambia a seconda di quello che
+          ha scelto. Esempio,
           {own ? r.c.nome : 'Pionierismo'}: decidono {ex.scelta.cosa}.
         </p>
         <label>
@@ -266,7 +267,7 @@
       <details class="block">
         <summary>Utilità per il Reparto</summary>
         <label>
-          Quanto può essere utile al Reparto · e perché<textarea
+          A che cosa servirà al Reparto?<textarea
             bind:value={v.q.att.utilita}
             placeholder="Cosa porta al Reparto, quando conviene riproporla, cosa cambia dopo"></textarea>
         </label>

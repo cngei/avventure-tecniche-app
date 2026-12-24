@@ -172,7 +172,7 @@
         Il titolo supera {TITOLO_MAX} caratteri. Puoi salvarlo, ma per consegnare va accorciato.
       </p>{/if}
     {@render help(
-      'Il nome con cui la pattuglia sceglie il corso: breve, senza gergo tecnico. Qui il corso si vende: fallo suonare come una sfida, con un richiamo al coraggio che incuriosisca e faccia venire voglia di dire «io ci sto».',
+      'È la prima cosa che la pattuglia legge. Scegli poche parole e facili. Il titolo deve far pensare a una sfida e far venire voglia di dire «io ci sto».',
       '«Il coraggio di accendere il fuoco» al posto di «Corso di fuochismo».',
     )}
     <label>
@@ -187,7 +187,7 @@
         le pattuglie il testo si rimpicciolisce e, se è troppo lungo, si interrompe. Prova ad accorciarlo.
       </p>{/if}
     {@render help(
-      'È la vetrina: la pattuglia legge questo e decide. Sii evocativo e suggestivo, non didascalico. Non spiegare il programma: fai vedere la scena, metti la pattuglia dentro e lascia una domanda aperta. Anche se le idee non sono chiare, scrivi qualcosa che stuzzichi. Due o tre frasi, circa 130 caratteri in tutto, niente gergo tecnico.',
+      'La pattuglia legge queste righe e decide se venire. Non elencare il programma: racconta un momento della giornata, come se i ragazzi fossero già lì. Bastano due o tre frasi, circa 130 caratteri. Usa parole che capisce anche un ragazzo di 12 anni. Se non hai ancora deciso tutto, racconta la parte che ti piace di più.',
       '«Il sottocampo ha una serata da vivere: la inventate voi, tra scene, canti e un fuoco. Poi sul palco ci salite voi.»',
     )}
     <label>
@@ -204,14 +204,14 @@
         va accorciato: i ragazzi non lo leggerebbero.
       </p>{/if}
     {@render help(
-      'Una frase che fa venire voglia: cosa porta a casa la pattuglia. Generica e accattivante. Il risultato preciso lo scrivi poi nella scheda del corso.',
+      'Scrivi che cosa resta alla pattuglia quando il corso è finito: un oggetto, qualcosa che ha imparato o una storia da raccontare. Basta una frase. I particolari li scriverai più avanti, nella scheda del corso.',
       '«Il fuoco che sanno accendere anche sotto la pioggia, e il racconto per farlo accendere a tutto il Reparto.»',
     )}
     <h2 class="h2">
       4 · Prova di PO · {principal || 'Da definire'}<Spunti {a} ids={['po']} mini />
     </h2>
     {@render help(
-      'Una delle tre prove della specialità principale. Al rientro il Capo Reparto riconosce la prova svolta. Scegli quella che il tuo corso copre davvero e, se serve, scrivi in una riga come la copre. Prima di scegliere leggi la specialità: Sapere, Saper fare, Saper essere.',
+      'La specialità del tuo corso ha tre prove. Scegli quella che i ragazzi fanno davvero durante la giornata. Quando tornano a casa, il loro Capo Reparto la segna come fatta. Se il legame non si vede subito, spiegalo in una riga nelle note.',
     )}
     {#if r.editable}<p>Scegli una prova di PO tra le prime tre della specialità principale.</p>
       {#each proofList as p}
@@ -220,7 +220,7 @@
           {p.n} · {p.testo}
         </label>
       {:else}<p class="warning">
-          Prove non disponibili. Chiedi al Responsabile di Contesto di verificare la specialità.
+          Qui mancano le prove della specialità. Avvisa il tuo Responsabile di Contesto.
         </p>{/each}
     {:else}<p>Prova di PO · {n || ''} {d.prova || 'Da scegliere'}</p>{/if}
     <label>Note sulla prova<textarea name="prova_note" bind:value={d.prova_note}></textarea></label>
@@ -228,7 +228,7 @@
         Specialità collegate · da 0 a 2, la prima conta di più
       </h3>
       {@render help(
-        'Sono le altre specialità di PO che il tuo corso tocca davvero, oltre alla principale. Nel catalogo servono a collegare il tuo corso agli altri: scegline solo se sono vere, metti prima quella che pesa di più. Puoi anche non sceglierne nessuna.',
+        'Forse nel tuo corso si usa anche un’altra specialità. Chi fa Trappeur, per esempio, accende anche il fuoco. Puoi sceglierne una o due, oppure nessuna. Tocca per prima quella che si usa di più. Le pattuglie le usano per trovare corsi che stanno bene insieme.',
       )}
       <div class="row">
         {#each r.suggestions as s}<button
@@ -250,7 +250,7 @@
       </select>
     </label>
     {@render help(
-      'Basso, Medio o Alto. Il motivo lo scrivi nella scheda completa, alla voce accessibilità.',
+      'Quanta fatica si fa? Pensa al ragazzo meno allenato della pattuglia, non al più forte.',
     )}
     <label>
       6 · Per partecipare dovete: · capacità e condizioni, niente oggetti<textarea
@@ -264,7 +264,7 @@
         va accorciato: qui i ragazzi leggono se possono partecipare, quindi deve starci tutto.
       </p>{/if}
     {@render help(
-      "Completa la frase «Per partecipare dovete…»: saper nuotare, camminare per diverse ore, accettare spazi stretti e buio. Solo ciò senza cui il corso non si può fare o non è sicuro, una cosa per riga, e niente oggetti: quelli vanno nello zaino, al campo 7. Se è una cosa che si può imparare lì, non va qui. Se non serve niente, scrivi «Niente». Se non sai ancora cosa serve, lascia il campo vuoto e se ne parla con i Responsabili di Area. Quando vale per tutta la pattuglia (come nuotare), la conferma il Capo Reparto all'iscrizione: non si fa nessun test il primo giorno.",
+      'Finisci la frase: «Per partecipare dovete…». Per esempio: saper nuotare, camminare per diverse ore, stare al buio in uno spazio stretto. Scrivi solo quello che serve per stare al sicuro o per poter fare il corso. Scrivi una cosa per riga. Quello che si impara durante il corso non va scritto. Gli oggetti vanno nel campo 7. Se non serve niente, scrivi «Niente». Se hai un dubbio, lascia vuoto e parlane con i Responsabili di Area. Ogni ragazzo deve avere queste capacità: lo conferma il Capo Reparto quando controlla le scelte della pattuglia.',
       '«Saper nuotare per almeno 50 metri, in acqua dove non si tocca il fondo.»',
     )}
     <label>
@@ -277,12 +277,12 @@
       />
     </label>
     {@render help(
-      'Solo oggetti specifici di questo corso, in 80 caratteri: al massimo 3, per pattuglia e non a testa. Borraccia, cappellino e tutto ciò che serve in ogni corso non vanno qui: nascondono l’unica cosa che conta. Cose che una pattuglia ha già o può farsi prestare, niente acquisti. Scrivi il minimo che basta, perché è un requisito: senza, la pattuglia non può partecipare, e tocca al Capo Reparto aiutarla a trovarlo o a farselo prestare. I telefoni sono ammessi, se servono per l’attività. Se non serve niente, scrivi «Niente». Pensaci bene prima di consegnare: dopo l’Ok puoi togliere un oggetto dall’elenco, ma non aggiungerne. Se più avanti ti serve altro, lo procura il corso con il suo budget.',
+      'Scrivi solo gli oggetti che servono per il tuo corso, al massimo tre per tutta la pattuglia. Borraccia e cappellino non vanno scritti, perché si portano sempre. Scegli cose che i ragazzi hanno già o possono farsi prestare: non devono comprare niente. Non chiedere cose pericolose da trasportare, come le bombole del gas o le bottiglie di alcol. Pensaci bene, perché senza questi oggetti la pattuglia non può partecipare. I telefoni si possono usare, se servono per l’attività. Se non serve niente, scrivi «Niente». Dopo l’Ok potrai togliere un oggetto, ma non aggiungerne altri: qualche pattuglia avrà già scelto il corso e potrebbe non averli. Se ti servirà altro, lo comprerà il corso con il suo budget.',
       'per Videomaking: «Macchina fotografica o telefono che fa video, caricatore, memoria libera».',
     )}
     <h3>8 · Etichette · scegline tre, la prima è la principale</h3>
     {@render help(
-      "Le etichette sono stampate sulla carta del tuo corso. Le pattuglie le usano per trovare corsi che stanno bene insieme: per esempio, tre corsi che hanno tutti «Raccontare». Scegli solo quelle che i ragazzi riconoscerebbero alla fine della giornata. Se metti un'etichetta perché suona bene, la pattuglia cercherà nel corso una cosa che non c'è. Spunta per prima l'etichetta che descrive meglio il corso: nell’Impresa di Pattuglia conta di più delle altre due.",
+      'Le etichette dicono che cosa farà la pattuglia nel tuo corso. Aiutano i ragazzi a trovare corsi che stanno bene insieme. Scegline tre. Immagina la pattuglia a fine giornata: se le chiedi che cosa ha fatto, userebbe quelle parole? Tocca per prima l’etichetta più giusta, perché conta più delle altre due.',
     )}
     <p class="note">
       {#if r.editable}Scegli un’etichetta se, nel tuo corso, la pattuglia fa davvero quello che c’è
@@ -310,13 +310,12 @@
     {#each tags as t}<input type="hidden" name="etichette" value={t} />{/each}
     <h3>9 · Le tre domande del livello · sì o no, per capire a che punto è la pattuglia</h3>
     {@render help(
-      "Servono ai Capi Reparto per capire con che livello arriva la pattuglia e per formare gruppi che si abbinano bene. Scrivi tre domande concrete su cose che si possono verificare, tutte specifiche del tuo corso, a cui si risponde sì o no. Una sola cosa per domanda (niente «e... e...»), con parole da ragazzo di 12-16 anni. Mettile in scala, dalla più facile alla più difficile: la pattuglia si ferma al primo «no» e i «sì» successivi non contano. «Sì» vale solo se è vero per la maggior parte della pattuglia. Niente domande vaghe sull'atteggiamento. Per dire «senza un adulto» puoi variare: in autonomia, senza supervisione, senza supporto, senza accompagnamento.",
+      'Queste domande aiutano la pattuglia a capire da che punto parte. Scrivine tre, dalla più facile alla più difficile. Si deve poter rispondere solo sì o no. Chiedi una cosa alla volta e chiedi cose che si possono vedere: «Sapete accendere un fuoco?» va bene, «Sapete lavorare in gruppo?» no. Usa parole da ragazzi di 12-16 anni. La pattuglia legge le domande in ordine e si ferma al primo «no».',
       'per Canoa: «Avete già pagaiato su una canoa o un kayak, almeno una volta?», «Sapete andare dritti in canoa in due, senza ribaltarvi?», «Se la canoa si rovescia, sapete come mettervi in salvo?». Da evitare: «Sapete lavorare in gruppo?» e le domande doppie come «Sapete accendere un fuoco e spegnerlo del tutto?»',
     )}
     <p class="note">
       {#if r.editable}Scrivi tre domande sì/no in ordine di difficoltà crescente, da 8 a 220 caratteri.
-      {/if}La pattuglia si ferma al primo no. Con 0 o 1 sì è la prima volta, con 2 se la cava, con 3 è
-      già esperta.
+      {/if}Nessun sì o un sì solo: livello 1. Due sì: livello 2. Tre sì: livello 3.
     </p>
     {#each examples as example, i}
       <label>
@@ -353,7 +352,8 @@
           Prima di consegnare conferma la specialità principale: la trovi in cima alla pagina.
         </p>{/if}
       <p class="note">
-        Dopo la consegna potrai modificare l’abstract solo se i Responsabili chiedono una revisione.
+        Quando hai consegnato, i Responsabili leggono. In quel momento l’abstract non si può cambiare. Se
+        c’è qualcosa da correggere, te lo rimandano con una nota.
       </p>
     {/if}
   </fieldset>

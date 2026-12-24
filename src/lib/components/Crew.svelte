@@ -110,15 +110,15 @@
     </div>
   </form>
   <p class="note">
-    È come ti presenti agli altri nell’equipaggio: una foto e tre righe. Non si salva da sola: premi
-    «Salva carta». Puoi cambiarla quando vuoi: foto, tre righe e anche i tuoi dati. L’email è quella con
-    cui hai fatto l’accesso e non si cambia da qui.
+    Con una foto e tre righe ti presenti agli altri Maestri. Quando hai finito, premi «Salva carta». Puoi
+    cambiarla tutte le volte che vuoi. Solo l’email non si cambia qui, perché è quella del tuo account
+    CNGEI.
   </p>
   <a href="/?v=equipaggio">Guarda chi c’è a bordo →</a>
 {:else}
   <h1 class="display h1">{full ? 'L’equipaggio' : 'La rubrica'}</h1>
   {#if !own?.perche && !own?.posso && !own?.cerco}<p class="panel highlight">
-      La tua carta d’imbarco è vuota. Racconta agli altri perché hai detto sì.
+      La tua carta d’imbarco è ancora vuota. Racconta agli altri perché hai detto di sì.
     </p>{/if}
   <div class="row">
     <a href="/?v=carta">Modifica la mia carta d’imbarco →</a>
@@ -133,12 +133,12 @@
   <details class="panel">
     <summary>Corsi gemelli</summary>
     <p class="note">
-      Stessa tecnica in due contesti. Mettetevi d’accordo su prove, materiali e livello, così il ragazzo
-      che li fa entrambi non ripete la stessa cosa.
+      Questi corsi insegnano la stessa tecnica in due contesti diversi. Parlatevi: decidete insieme
+      prove, materiali e livello. Così chi li fa tutti e due non ripete le stesse cose.
     </p>
     {#each twins as [x, y, name]}<p>{name} · {x} e {y}</p>{/each}
   </details>
-  <p class="note">Qui compaiono solo le persone approvate.</p>
+  <p class="note">Qui trovi le persone che hanno già un corso o un ruolo.</p>
   <label>Cerca per nome, sezione o corso<input type="search" bind:value={q} /></label>
   <div class:grid3={full} class:list={!full}>
     {#each a.directory.filter( (r) => norm([r.nome, r.cognome, r.sezione, r.corso, a.arc.find((c) => c.codice === r.corso)?.nome].join(' ')).includes(norm(q)) ) as r}

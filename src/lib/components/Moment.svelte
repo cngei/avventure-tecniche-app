@@ -88,7 +88,7 @@
       <fieldset disabled={!editable} class="form">
         <div class="row">
           <label>
-            Blocco<select name="blocco" bind:value={v.blocco}>
+            Mattino o pomeriggio<select name="blocco" bind:value={v.blocco}>
               <option value="mattino">Mattino</option><option value="pomeriggio">Pomeriggio</option>
             </select>
           </label>
@@ -106,10 +106,10 @@
           <label>
             Ora fissa<input type="time" name="ora_fissa" bind:value={v.ora_fissa} />
           </label>
-          <label>Affidato a<input name="affidato_a" bind:value={v.affidato_a} /></label>
+          <label>Chi lo conduce<input name="affidato_a" bind:value={v.affidato_a} /></label>
         </div>
         <label>Cosa si fa<textarea name="cosa_si_fa" bind:value={v.cosa_si_fa}></textarea></label>
-        <h3>Scaletta del momento</h3>
+        <h3>Che cosa si fa, un passo alla volta</h3>
         {#each steps as step, i (step)}
           <div class="item">
             <b>{clock(start + steps.slice(0, i).reduce((n, s) => n + s.dur, 0))}</b>

@@ -14,14 +14,13 @@
 {#if a.p.ruolo === 'maestro'}
   <form method="post" use:invio class="panel form">
     <label>
-      Cosa non puoi decidere da solo?<textarea name="testo" minlength="5" maxlength="1500" required
-      ></textarea>
+      Che cosa vuoi chiedere?<textarea name="testo" minlength="5" maxlength="1500" required></textarea>
     </label>
-    <label>Perché ti serve<textarea name="motivo" maxlength="1500"></textarea></label>
+    <label>Perché ti serve saperlo?<textarea name="motivo" maxlength="1500"></textarea></label>
     <label>Serve una risposta entro<input type="date" name="entro" min={a.today} /></label>
     <p class="note">
-      Appena la pubblichi arriva una mail al tuo Responsabile di Contesto. Se entro 5 giorni lavorativi
-      nessuno risponde, sale ai Responsabili di Area.
+      Il tuo Responsabile di Contesto riceve subito una mail. Se dopo cinque giorni nessuno ti ha
+      risposto, la domanda passa da sola ai Responsabili di Area.
     </p>
     <button class="btn" name="action" value="ask">Pubblica la domanda</button>
   </form>

@@ -42,17 +42,17 @@
         Quantità<input name="quantita" inputmode="decimal" required bind:value={v.quantita} />
       </label>
       <label>
-        Base<select name="base" bind:value={v.base}>
+        Questa quantità è<select name="base" bind:value={v.base}>
           <option value="in_tutto">In tutto</option><option value="per_persona">
-            Per ragazzo
-          </option><option value="per_pattuglia"> Per pattuglia </option>
+            Per ogni ragazzo
+          </option><option value="per_pattuglia"> Per ogni pattuglia </option>
         </select>
       </label>
       <label>
-        Natura<select name="natura" bind:value={v.natura}>
-          <option value="monouso">Monouso</option><option value="riutilizzabile">
-            Riutilizzabile
-          </option><option value="di_recupero">Di recupero</option>
+        Dopo l’uso<select name="natura" bind:value={v.natura}>
+          <option value="monouso">Si butta</option><option value="riutilizzabile">
+            Si usa ancora
+          </option><option value="di_recupero">È materiale di recupero</option>
         </select>
       </label>
     </div>

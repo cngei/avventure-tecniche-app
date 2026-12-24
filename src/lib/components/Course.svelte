@@ -134,7 +134,7 @@
           if (document.querySelector('form[data-unsaved],form[aria-busy]')) {
             cancel();
             formElement.querySelector('output')!.textContent =
-              'Attendi il salvataggio delle modifiche prima di consegnare.';
+              'Sto ancora salvando. Aspetta un momento, poi premi di nuovo.';
           }
         }}
       >
