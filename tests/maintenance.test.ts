@@ -4,7 +4,7 @@ import pg from 'pg';
 import { maintain } from '../scripts/maintenance.mjs';
 
 const local = process.env.DATABASE_URL && new URL(process.env.DATABASE_URL).pathname === '/at_test';
-test.skipIf(!local)('weekday escalation, SMTP delivery and queue cleanup', async () => {
+test.skipIf(!local)('five-day escalation, SMTP delivery and queue cleanup', async () => {
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
   let mail = '';
   const smtp = createServer((socket) => {
@@ -40,8 +40,8 @@ test.skipIf(!local)('weekday escalation, SMTP delivery and queue cleanup', async
  insert into corsi(codice,ambito,nome,ordine) values('ER1','Erranti','Test',1);
  insert into consegne(corso,tipo,consegnata_il) values ('ER1','abstract',now()-interval '6 days'),('ER1','scheda',now());
  insert into profili(email,keycloak_admin) values ('admin@example.org',true);
- insert into domande(autore,corso,testo,creata_il) select user_id,'ER1','Test',now()-interval '8 days' from profili;
- insert into domande(autore,corso,testo) select user_id,'ER1','New' from profili`);
+ insert into domande(autore,corso,testo,creata_il) select user_id,'ER1','Test',now()-interval '5 days 1 hour' from profili;
+ insert into domande(autore,corso,testo,creata_il) select user_id,'ER1','New',now()-interval '4 days 23 hours' from profili`);
     await maintain(client, {
       QUESTION_EMAIL: 'true',
       SMTP_URL: 'smtp://127.0.0.1:' + addr.port,
