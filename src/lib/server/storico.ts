@@ -208,7 +208,7 @@ export async function leggiStorico(p: Profile, code: string, tutto = false) {
         to_char(quando at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') as quando
       from storico_corsi
       where corso=${code} and (tabella, riga, id) > (${da.tabella}, ${da.riga}, ${da.id}::bigint)
-      order by tabella, riga, id limit 500`));
+      order by storico_corsi.tabella, storico_corsi.riga, storico_corsi.id limit 500`));
         for (const r of blocco) {
           if (elemento?.chiave !== r.tabella + r.riga) {
             if (elemento) voci.push(...(await elemento.fine()));
