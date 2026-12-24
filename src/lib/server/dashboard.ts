@@ -29,6 +29,7 @@ import { textVars } from './numeri';
 import { fill } from '../numeri';
 import { questions } from './questions';
 import { readCourse } from './course';
+import { leggiStorico, richiesteAperte } from './storico';
 
 export function available() {
   return db
@@ -214,10 +215,17 @@ export async function dashboard(p: Profile, url: URL) {
     p.ruolo === 'admin' && view === 'numeri'
       ? await db.select().from(numeri_storico).orderBy(desc(numeri_storico.id)).limit(8)
       : [];
+  const ritrova =
+    view === 'ritrova' && p.ruolo === 'admin' && code
+      ? await leggiStorico(p, code, url.searchParams.has('tutto'))
+      : null;
+  const richieste = view === 'ritrova' ? await richiesteAperte(p, code) : [];
   return {
     p: publicProfile(p),
     view,
     storico,
+    ritrova,
+    richieste,
     deliveries,
     arc,
     courses,

@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { and, eq, sql, desc, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { scope, today } from '../domain';
+import { PERSO, scope, today } from '../domain';
 import { config } from './config';
 import { corsi, domande, profili, approvedProfile, mail, votes } from './schema';
 import type { Profile } from './auth';
@@ -52,6 +52,21 @@ export async function question(tx: Tx, p: Profile, action: string, f: FormData) 
       'Nuova domanda · ' + p.corso,
       and(eq(profili.ruolo, 'ambito'), eq(profili.ambito, c.ambito)),
     );
+    return;
+  }
+  // Un testo perso non aspetta il giro delle domande: arriva subito ai Responsabili di Area.
+  if (action === 'perso') {
+    if (p.ruolo !== 'maestro' || !p.corso) error(403);
+    const testo = z.string().trim().min(5).max(1400).parse(f.get('testo'));
+    await tx.insert(domande).values({
+      testo: PERSO + testo,
+      motivo: '',
+      autore: p.user_id,
+      corso: p.corso,
+      stato: 'salita',
+      salita_il: new Date().toISOString(),
+    });
+    await notify(tx, 'Testo da ritrovare · ' + p.corso, eq(profili.keycloak_admin, true));
     return;
   }
   const id = z.uuid().parse(f.get('id'));

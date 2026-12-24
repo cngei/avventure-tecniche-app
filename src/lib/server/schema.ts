@@ -128,6 +128,17 @@ export const versioni = table('schede_versioni', {
   creata_il: now(),
   autore: text(),
 });
+// Lo riempie il database da solo (trigger «ricorda», migrazione 0023) a ogni testo cambiato o voce eliminata.
+export const storico = table('storico_corsi', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  corso: text().notNull(),
+  tabella: text().notNull(),
+  riga: text().notNull(),
+  eliminata: boolean().notNull(),
+  dati: jsonb().notNull(),
+  autore: text(),
+  quando: now(),
+});
 // Versione corrente di ogni modulo che si salva da solo: serve ad accorgersi di due finestre aperte.
 export const versioniModuli = table(
   'versioni_moduli',
