@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { demoIssuer } from '../scripts/demo/issuer.ts';
 import pg from 'pg';
 import sharp from 'sharp';
+import { VADEMECUM_CAPI } from '../src/lib/domain.ts';
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const issuer = 'http://127.0.0.1:4118';
 const admins = new Set(['admin']);
@@ -648,6 +649,7 @@ test('punto 2: ciò che si scrive mentre un salvataggio è in viaggio resta', as
     "select piano_b->0->>'a' as v from corso_quadro where corso='ER1'",
   );
   await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await apri(page);
   await scrivi(
     page.locator('[name=note]').first(),
     "select note as v from capi_corso where corso='ER1'",
@@ -924,6 +926,7 @@ test('rete ferma, finestre vecchie e Capi Corso', async ({ page, context }) => {
   expect((await salvato()).cosa).toBe(TESTO);
   await db.query("insert into capi_corso(corso,nome) values('ER1','Ada')");
   await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await apri(page);
   await context.setOffline(true);
   await page.locator('[name=telefono]').first().fill('0000000');
   await expect(barra(page)).toContainText('non chiudere questa pagina');
@@ -933,7 +936,12 @@ test('rete ferma, finestre vecchie e Capi Corso', async ({ page, context }) => {
 });
 const TASTI = 'Zappa grande con manico di legno';
 const apri = (page: Page) =>
-  page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  page.evaluate(() => {
+    document.querySelectorAll('details').forEach((d) => (d.open = true));
+    document
+      .querySelectorAll<HTMLButtonElement>('.capo .apri[aria-expanded=false]')
+      .forEach((b) => b.click());
+  });
 const lenta = (page: Page, ms: number) =>
   page.route('**/*', async (r) => {
     if (r.request().method() === 'POST') await new Promise((f) => setTimeout(f, ms));
@@ -1079,6 +1087,7 @@ test('seconda rilettura 5: annullare «Elimina» non ferma il salvataggio', asyn
   await schedaPulita(page);
   await db.query("insert into capi_corso(corso,nome) values('ER1','Ada')");
   await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await apri(page);
   page.on('dialog', (d) => void d.dismiss());
   const note = async () =>
     (await db.query("select note from capi_corso where corso='ER1'")).rows[0].note;
@@ -1258,6 +1267,7 @@ test('ostile 3 e 5: chi cambia pagina è avvisato, anche nei moduli che non si s
   await expect(page.locator('textarea[name=testo]')).toHaveValue(/Una domanda lunga/);
   await page.locator('textarea[name=testo]').fill('');
   await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await apri(page);
   await page.locator('form:has-text("+ Aggiungi un Capo Corso") [name=nome]').fill('Capo da aggiungere');
   await page.locator('a.brand').click();
   await expect.poll(() => viste.length).toBe(4);
@@ -2138,4 +2148,161 @@ test('spiegazioni: niente simboli grezzi, né nell’esempio del corso', async (
   await expect(spiegazioni.filter({ hasText: 'Benessere e Brave Space' })).toContainText(
     'avvisa subito il suo Capo Reparto e il Responsabile di Contesto',
   );
+});
+const POST = { origin: 'http://127.0.0.1:4117', accept: 'application/json' };
+const squadra = (page: Page) =>
+  page.evaluate(() => {
+    const gruppi: Record<string, string[]> = {};
+    let ora = '';
+    for (const d of document.querySelectorAll('.squadra > div')) {
+      const titolo = d.querySelector('.gruppo button')?.childNodes;
+      if (titolo)
+        gruppi[
+          (ora = [...titolo]
+            .map((n) => n.nodeValue ?? '')
+            .join('')
+            .trim())
+        ] = [];
+      else gruppi[ora].push(d.querySelector('b')!.textContent!);
+    }
+    return gruppi;
+  });
+test('Capi Corso: ogni risposta ha il suo gruppo e il suo colore, e chi scrive non perde il posto', async ({
+  page,
+}) => {
+  await db.query("delete from consegne where corso='ER1'; delete from capi_corso where corso='ER1'");
+  await db.query(`insert into capi_corso(corso,nome,telefono,stato,contattato_il) values
+    ('ER1','Ada Finta','000 1','Da contattare',null),('ER1','Bea Finta','','Da contattare',null),
+    ('ER1','Ciro Finto','000 3','Contattato',current_date-2),('ER1','Dino Finto','000 4','Contattato',current_date-9),
+    ('ER1','Ugo Finto','000 5','Non può',null)`);
+  await login(page, 'maestro');
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  expect(await squadra(page)).toEqual({
+    'Da contattare': ['Ada Finta', 'Bea Finta'],
+    'In attesa di risposta': ['Dino Finto', 'Ciro Finto'],
+    'Non possono': ['Ugo Finto'],
+  });
+  await expect(page.getByText('In attesa da 9 giorni')).toBeVisible();
+  await expect(page.getByRole('link', { name: '000 1' })).toHaveAttribute('href', 'tel:0001');
+  // Le schede sono chiuse, e il gruppo di chi non può anche.
+  await expect(page.locator('.capo [name=telefono]').first()).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Ugo Finto' })).toBeHidden();
+  await page.getByRole('button', { name: 'Non possono' }).click();
+  await expect(page.getByRole('button', { name: 'Ugo Finto' })).toBeVisible();
+  const ada = page.locator('.capo').filter({ hasText: 'Ada Finta' });
+  const colore = () => ada.evaluate((x) => getComputedStyle(x).backgroundColor);
+  const bianco = await colore();
+  const stato = page.getByLabel('Stato di Ada Finta');
+  await stato.focus();
+  await stato.selectOption('Contattato');
+  await expect.poll(async () => (await squadra(page))['In attesa di risposta']).toContain('Ada Finta');
+  await expect(stato).toBeFocused();
+  await expect(ada).toContainText('Contattato oggi');
+  expect(await colore()).not.toBe(bianco);
+  // Si scrive una nota subito dopo aver segnato la risposta: la scheda aspetta, poi si sposta.
+  await stato.selectOption('Ci sta');
+  await page.getByRole('button', { name: 'Ada Finta' }).click();
+  await ada.locator('[name=note]').click();
+  await page.keyboard.type('Arriva il quattro sera, con la chitarra', { delay: 60 });
+  const riga = async () =>
+    (await db.query("select stato,note,contattato_il from capi_corso where nome='Ada Finta'")).rows[0];
+  await expect.poll(async () => (await riga()).note).toBe('Arriva il quattro sera, con la chitarra');
+  expect((await squadra(page))['In attesa di risposta']).toContain('Ada Finta');
+  await page.locator('h1').first().click();
+  await expect.poll(async () => (await squadra(page))['Ci stanno']).toEqual(['Ada Finta']);
+  expect((await riga()).contattato_il).not.toBeNull();
+  await expect(page.getByText('Ne hai trovati 1 su 6')).toBeVisible();
+  // Un errore in una scheda chiusa la riapre.
+  await ada.locator('[name=email]').fill('sbagliata');
+  await page.getByRole('button', { name: 'Ada Finta' }).click();
+  await expect(barra(page)).toContainText('manca qualcosa');
+  await expect(ada.locator('[name=email]')).toBeVisible();
+  await ada.locator('[name=email]').fill('');
+  await expect(barra(page)).toHaveCount(0);
+  await stato.selectOption('Da contattare');
+  await expect.poll(async () => (await riga()).contattato_il).toBeNull();
+  await db.query("delete from capi_corso where corso='ER1'");
+});
+test('Capi Corso: i nomi li mettono anche i Responsabili, solo nel loro contesto', async ({ page }) => {
+  await db.query("delete from capi_corso; insert into capi_corso(corso,nome) values('ER1','Ada Finta')");
+  const nomi = async () =>
+    (await db.query('select corso,nome,telefono,note from capi_corso order by id')).rows;
+  const persona = {
+    nome: 'Zoe',
+    sezione: '',
+    telefono: '',
+    email: '',
+    profilo: '',
+    stato: 'Ci sta',
+    note: '',
+  };
+  const manda = async (form: Record<string, string>) =>
+    (await page.request.post('/', { headers: POST, form })).status();
+  const righe =
+    'Corso\tMaestro\tPossibile Capo Corso\tTelefono\tDa sapere\n' +
+    'bosco\tM\tADA FINTA\t000 1\t\nBosco\tM\tEva Finta\t000 2\tRoma. Numero da trovare\nCucito\tM\tIvo\t\t';
+  await login(page, 'ambito');
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await expect(page.getByText('Qui scrivi anche tu')).toBeVisible();
+  await page.getByText('Incolla un elenco dal foglio').click();
+  await page.locator('[name=elenco]').fill(righe);
+  await expect(page.getByText('Ho letto 2 persone.')).toBeVisible();
+  await expect(page.getByText('Cucito · M · Ivo')).toBeVisible();
+  await page.getByRole('button', { name: 'Aggiungi 2 persone' }).click();
+  await expect(page.getByRole('button', { name: 'Eva Finta' })).toBeVisible();
+  expect(await nomi()).toEqual([
+    { corso: 'ER1', nome: 'Ada Finta', telefono: null, note: null },
+    { corso: 'ER1', nome: 'Eva Finta', telefono: '000 2', note: 'Roma' },
+  ]);
+  await page.getByLabel('Stato di Eva Finta').selectOption('Contattato');
+  await expect
+    .poll(async () => (await db.query("select 1 from capi_corso where stato='Contattato'")).rowCount)
+    .toBe(1);
+  expect(await manda({ action: 'staff', corso: 'AV1', ...persona })).toBe(403);
+  expect(await manda({ action: 'elenco', ambito: 'Avamposto', elenco: 'Mare\tM\tIvo' })).toBe(403);
+  expect(await manda({ action: 'addMoment', corso: 'ER1', blocco: 'mattino' })).toBe(403);
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  for (const chi of ['settore', 'maestro']) {
+    await login(page, chi);
+    expect(await manda({ action: 'elenco', ambito: 'Erranti', elenco: righe })).toBe(403);
+    if (chi === 'settore') {
+      expect(await manda({ action: 'staff', corso: 'ER1', ...persona })).toBe(403);
+      await page.goto('/?v=capi&c=ER1', { waitUntil: 'networkidle' });
+      await expect(page.getByLabel('Stato di Eva Finta')).toBeDisabled();
+      await expect(page.getByText('Aggiungi una persona')).toHaveCount(0);
+    }
+    await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  }
+  // Un corso congelato non cambia più, nemmeno con un elenco.
+  await db.query("insert into consegne(corso,tipo,stato) values('ER1','congelato','ok')");
+  await login(page, 'admin');
+  const nuova = 'Bosco\tM\tTea Finta';
+  expect(await manda({ action: 'elenco', ambito: 'Erranti', elenco: nuova })).toBe(409);
+  expect(await manda({ action: 'elenco', ambito: 'Avamposto', elenco: 'Mare\tM\tTea Finta' })).toBe(200);
+  expect((await nomi()).map((x) => x.corso)).toEqual(['ER1', 'ER1', 'AV1']);
+  await db.query("delete from consegne where corso='ER1'; delete from capi_corso");
+});
+test('Capi Corso: il vademecum è quello del contesto, nella pagina e nella guida', async ({ page }) => {
+  await db.query(`insert into documenti(slug,titolo,md) values
+    ('guida-capi','Guida','## Uno\nQui: {{link_capi}}\n\nDa mandare: {{documento_capi}}')
+    on conflict (slug) do update set md=excluded.md`);
+  const indirizzi = Object.entries(VADEMECUM_CAPI);
+  const solo = (testo: string, ambito: string) => {
+    for (const [nome, { url }] of indirizzi) expect(testo.includes(url)).toBe(nome === ambito);
+    expect(testo).not.toContain('{{');
+  };
+  await login(page, 'maestro');
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  await expect(
+    page.getByRole('link', { name: 'Vademecum per i Capi Corso degli Erranti ↗' }),
+  ).toHaveAttribute('href', VADEMECUM_CAPI.Erranti.url);
+  solo(await page.locator('main').innerHTML(), 'Erranti');
+  solo(await (await page.request.get('/documenti/guida-capi')).text(), 'Erranti');
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await login(page, 'admin');
+  await page.goto('/?v=capi&c=AV1', { waitUntil: 'networkidle' });
+  solo(await page.locator('main').innerHTML(), 'Avamposto');
+  // Chi non ha un contesto scarica la guida con tutti e tre.
+  const tutti = await (await page.request.get('/documenti/guida-capi')).text();
+  for (const [, { url }] of indirizzi) expect(tutti).toContain(url);
 });
