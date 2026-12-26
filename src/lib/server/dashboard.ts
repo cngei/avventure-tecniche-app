@@ -2,7 +2,7 @@ import { eq, desc, inArray, sql, getTableColumns } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { marked } from 'marked';
 import sanitize from 'sanitize-html';
-import { scope, cost, choices, today, stages, delivered } from '../domain';
+import { scope, cost, choices, today, stages, delivered, documentoCapi } from '../domain';
 import { db } from './db';
 import {
   corsi,
@@ -121,10 +121,10 @@ export async function report(courses: (typeof corsi.$inferSelect)[]) {
       .reduce((s, m) => s + (cost(m, c).euro ?? 0), 0),
   }));
 }
-async function document(slug: string) {
+async function document(slug: string, ambito?: string) {
   const [doc] = await db.select().from(documenti).where(eq(documenti.slug, slug));
   if (!doc) return null;
-  const text = fill(doc.md, await textVars(db));
+  const text = fill(doc.md, { ...(await textVars(db)), ...documentoCapi(ambito) });
   const markdown =
     slug === 'spunti' ? text.replace(/^## (.*)restituzione/gim, '## $1Rielaborazione') : text;
   const sections = markdown.split(/(?=^## )/m).map((block, i) => ({
@@ -168,7 +168,7 @@ export async function dashboard(p: Profile, url: URL) {
   ] = await Promise.all([
     planning && code ? readCourse(p, code, view) : null,
     guide || ['ambiti', 'vademecum', 'spunti', 'vademecum-archivio'].includes(view)
-      ? document(slug)
+      ? document(slug, view === 'capi' ? courses.find((c) => c.codice === code)?.ambito : undefined)
       : null,
     view === 'persone'
       ? db
