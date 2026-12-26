@@ -35,10 +35,13 @@ async function senzaPerdereIlCursore(cambia: () => void) {
   campo.focus({ preventScroll: true });
   if (testo && da != null && a != null) testo.setSelectionRange(da, a);
 }
+/** Perché l'ultimo aggiornamento non è riuscito: 401 se la sessione è scaduta, 0 se manca la rete. */
+export let motivo = 0;
 /** Vero se la pagina ora mostra i dati nuovi. Altrimenti resta com'è e si riprova da soli. */
 export async function aggiorna(): Promise<boolean> {
   clearTimeout(riprova);
   const pagina = paginaDi(location);
+  motivo = 0;
   try {
     const body = new FormData();
     body.set('action', 'aggiorna');
@@ -51,6 +54,7 @@ export async function aggiorna(): Promise<boolean> {
       signal: AbortSignal.timeout(10_000),
     });
     const esito = deserialize<{ quando: number; dati: Dati }, never>(await risposta.text());
+    if ('status' in esito) motivo = esito.status ?? 0;
     if (esito.type !== 'success' || !esito.data) throw Error('Dati non disponibili');
     if (pagina !== paginaDi(location)) return false;
     // Due aggiornamenti possono arrivare in ordine inverso: vale il più recente.

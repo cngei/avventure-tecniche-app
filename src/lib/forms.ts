@@ -1,7 +1,7 @@
 import './compat';
 import { tick, untrack } from 'svelte';
 import { enhance } from '$app/forms';
-import { aggiorna, persona, poiFresco } from './dati';
+import { aggiorna, motivo, persona, poiFresco } from './dati';
 import { avvisi, fatto } from './avvisi';
 import { unisci } from './unisci';
 import { daParte, mia, mostrate, salvaBozza, testo, togliBozza, trovaBozze } from './bozze';
@@ -99,6 +99,8 @@ const dati = (esito: Esito) =>
     ripetuto?: boolean;
     uguale?: boolean;
     altro?: boolean;
+    /** Che cosa è successo, quando lo sa solo il server. */
+    detto?: string;
   } | null;
 const campiTesto = (form: HTMLFormElement) =>
   [...form.elements].filter(
@@ -203,7 +205,9 @@ export function invio(form: HTMLFormElement, prima?: SubmitFunction) {
           if (esito.result.type === 'success') noto = testi();
         } else if (esito.result.type === 'success') {
           fatto(
-            submitter?.getAttribute('value')?.startsWith('delete') ? 'Eliminato' : form.dataset.fatto,
+            submitter?.getAttribute('value')?.startsWith('delete')
+              ? 'Eliminato'
+              : (d?.detto ?? form.dataset.fatto),
           );
           // È salvato anche se la pagina non si aggiorna: uscendo non si avvisa per niente.
           noto = inviato;
@@ -265,7 +269,7 @@ type Opzioni<T> = {
   nome?: string;
   /** Chiave della copia locale. Senza chiave non si tiene nessuna copia. */
   bozza?: string;
-  /** Qui scrivono anche altre persone, non solo il Maestro. */
+  /** Qui scrivono anche altre persone: due modifiche insieme si uniscono, campo per campo. */
   insieme?: boolean;
 };
 
@@ -339,7 +343,11 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     else
       avvisi.set(form, {
         nome: o.nome,
-        testo: 'Non riesco a salvare perché in un campo manca qualcosa. Te lo mostro.',
+        testo: [...form.querySelectorAll<HTMLInputElement>(':invalid:not(fieldset)')].some(
+          (x) => x.validity.valueMissing,
+        )
+          ? 'Non riesco a salvare perché in un campo manca qualcosa. Te lo mostro.'
+          : 'Non riesco a salvare perché un campo non è scritto bene. Te lo mostro.',
         azioni: [{ nome: 'Mostra il campo', fai: mostra }],
       });
   }
@@ -364,7 +372,16 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     if ((event.target as Element).closest('button[type="button"]')) schedule();
   }
   function now() {
-    if (!failed || busy || document.visibilityState === 'hidden') return;
+    if (document.visibilityState === 'hidden') {
+      // Chi cambia app o chiude subito dopo aver scritto: si salva adesso, senza aspettare.
+      // Senza checkValidity: farebbe aprire le schede con un errore mentre nessuno guarda.
+      if (o.auto && dirty() && !busy && !failed && !form.querySelector(':invalid')) {
+        clearTimeout(timer);
+        save();
+      }
+      return;
+    }
+    if (!failed || busy) return;
     clearTimeout(retry);
     save();
   }
@@ -416,6 +433,46 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
       ],
     });
   }
+  /**
+   * Due persone sulla stessa scheda. Dove ha scritto solo l'altra vale il suo testo. Dove hanno scritto
+   * tutte e due resta quello di chi sta scrivendo adesso, che non deve vederselo cambiare sotto le dita:
+   * il testo dell'altra persona glielo si mostra, e con un pulsante torna.
+   */
+  function accosta(mio: T) {
+    const prima = JSON.parse(noto) as T,
+      loro = untrack(o.server),
+      sue: Partial<T> = {};
+    for (const k in loro) {
+      const contesi: unknown[] = [];
+      unisci(prima[k], loro[k], mio[k], contesi);
+      if (contesi.length) sue[k] = loro[k];
+    }
+    const insieme = unisci(prima, loro, mio, []) as T;
+    conflict = false;
+    avvisi.delete(form);
+    dalServer();
+    o.scrivi(insieme);
+    schedule();
+    if (!Object.keys(sue as object).length) return;
+    const chiudi = () => avvisi.delete(offerta);
+    avvisi.set(offerta, {
+      nome: o.nome,
+      testo:
+        'Mentre scrivevi, un’altra persona ha scritto nello stesso punto di questa scheda. Resta il tuo testo. Il suo è qui sotto: se vale il suo, rimettilo; se servono tutti e due, copialo e aggiungilo al tuo.',
+      copia: testo(sue) || '(ha svuotato il campo)',
+      azioni: [
+        {
+          nome: 'Rimetti il suo',
+          fai() {
+            chiudi();
+            o.scrivi({ ...o.leggi(), ...sue });
+            schedule();
+          },
+        },
+        { nome: 'Va bene il mio', fai: chiudi },
+      ],
+    });
+  }
   function clash(loro: string) {
     conflict = true;
     // Ha cambiato il testo un Responsabile di Area, con «Rimetti questo»: di solito vale il suo.
@@ -438,11 +495,26 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
       avvisi.set(form, { nome: o.nome, testo, azioni: rimesso ? azioni.reverse() : azioni });
     };
     async function carica() {
-      if (!(await aggiorna()))
+      const fresca = await aggiorna();
+      if (!active) return;
+      if (!fresca && !rimesso && o.insieme) {
+        // Qui non si sceglie al buio: appena i dati arrivano si uniscono.
+        avvisi.set(form, {
+          nome: o.nome,
+          testo:
+            motivo === 401
+              ? SCADUTA + ' Intanto non chiudere questa pagina.'
+              : 'Non ancora salvato: un’altra persona ha cambiato questa scheda e la rete non risponde. Appena torna metto insieme le due modifiche. Intanto non chiudere questa pagina.',
+          azioni: motivo === 401 ? [LOGIN] : [{ nome: 'Riprova ora', fai: () => void carica() }],
+        });
+        return poiFresco(() => active && conflict && void carica());
+      }
+      if (!fresca)
         return void chiedi('L’app o la rete non rispondono: l’altra versione non si può caricare ora.');
       await tick();
       const mio = o.leggi();
-      if (!active) return;
+      if (!active || !conflict) return;
+      if (o.insieme && !rimesso) return void accosta(mio);
       if (rimesso) {
         // Il testo rimesso e quello che si stava scrivendo valgono tutti e due, se i campi sono diversi.
         const contesi: unknown[] = [];
@@ -480,12 +552,11 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
       if (chiave) salvaBozza(chiave, mio);
       offri([{ chiave, quando: Date.now(), stato: mio }], 'Il tuo testo di prima è da parte.');
     }
+    if (o.insieme && !rimesso) return void carica();
     chiedi(
       rimesso
         ? 'Non salvato: un Responsabile di Area ha appena rimesso qui un testo che era andato perso. Guardalo prima di continuare: quello che hai appena scritto non si perde. Se invece tieni la versione che vedi qui, il testo rimesso sparisce di nuovo.'
-        : o.insieme
-          ? 'Mentre scrivevi, un’altra persona o un’altra finestra ha cambiato questa scheda. Puoi tenere una versione sola e l’altra si perde. Quale tieni?'
-          : 'Hai aperto questa pagina due volte e i due testi sono diversi. Puoi tenerne uno solo e l’altro si perde. Quale tieni?',
+        : 'Hai aperto questa pagina due volte e i due testi sono diversi. Puoi tenerne uno solo e l’altro si perde. Quale tieni?',
     );
   }
   function offri(bozze: Awaited<ReturnType<typeof trovaBozze>>, motivo?: string) {
@@ -561,7 +632,7 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     const esplicita = !o.auto || !!submitter?.getAttribute('name');
     const versione = `${serie}:${++colpo}`;
     formData.set('chi', persona.id);
-    if (o.auto && !deleting) {
+    if (o.auto && (!deleting || o.insieme)) {
       formData.set('versione_base', base);
       formData.set('versione_nuova', versione);
     }
@@ -591,8 +662,16 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
         failed = false;
         if (!active) return;
         const message = d?.message ?? 'controlla i campi.';
-        if (esito.result.status === 412 && d?.versione) clash(d.versione);
-        else if (esito.result.status === 410) {
+        if (esito.result.status === 412 && d?.versione) {
+          if (deleting)
+            avvisi.set(esplicito, {
+              nome: o.nome,
+              testo:
+                'Non l’ho eliminato: un’altra persona ha appena cambiato questa scheda. Guarda com’è adesso. Se vuoi eliminarla lo stesso, premi di nuovo «Elimina».',
+              azioni: [{ nome: 'Ho capito', fai: () => avvisi.delete(esplicito) }],
+            });
+          clash(d.versione);
+        } else if (esito.result.status === 410) {
           gone = true;
           consegnaCopia(
             'Questa voce è stata eliminata in un’altra finestra. Quello che avevi scritto è qui: copialo.',
@@ -683,7 +762,9 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
                 testo: `«${queued.textContent?.trim()}» non è partito, perché il testo non era ancora salvato. Premilo di nuovo quando è salvato.`,
               });
             // Scritto durante un invio andato male: è un testo nuovo, va provato anche lui.
-            if (queued !== undefined && !failed && foto() !== inviato) save();
+            // Lo stesso se intanto la pagina è stata nascosta: può non esserci un secondo da aspettare.
+            const nascosta = document.visibilityState === 'hidden';
+            if ((queued !== undefined || nascosta) && !failed && foto() !== inviato) save();
           }
         }
       }
