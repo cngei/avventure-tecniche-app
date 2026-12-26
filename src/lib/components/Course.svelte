@@ -72,8 +72,8 @@
     {/each}
   {/if}
   {#if a.view === 'capi' && r.capiEditable && a.p.ruolo !== 'maestro'}<p class="note">
-      Qui scrivi anche tu: puoi aggiungere un nome, correggere un numero o segnare una risposta. A
-      chiamare, di solito, è il Maestro del corso.
+      Qui scrivi anche tu: puoi aggiungere una persona, correggere un numero, segnare una risposta o
+      togliere un nome. A chiamare, di solito, è il Maestro del corso.
     </p>{:else if a.p.ruolo !== 'maestro' || a.p.corso !== c.codice}<div class="note">
       Sola lettura · Scrive il Maestro del corso. {#if a.p.ruolo === 'maestro'}<a href="/?v=scheda">
           Torna al tuo corso

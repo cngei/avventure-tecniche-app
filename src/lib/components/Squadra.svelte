@@ -12,9 +12,23 @@
   const posti = $derived(c.capi_corso ?? c.istanze * 2);
   const mio = $derived(a.p.ruolo === 'maestro');
   const documento = $derived(VADEMECUM_CAPI[c.ambito]);
-  // Mentre si scrive in una scheda, lei non cambia posto: si sposta quando si esce.
+  // Mentre si lavora in una scheda aperta, lei non cambia posto: si sposta quando si chiude o si tocca altro.
   let ferma = $state<{ id: number; stato: string } | null>(null);
+  // Mentre si preme il mouse niente si sposta, se no il clic cade su un'altra scheda: ci pensa il clic.
+  let premuto = false;
+  const altrove = (e: Event) => {
+    if (e.type === 'focusin' && premuto) return;
+    if (ferma && !(e.target as Element).closest?.(`[data-persona="${ferma.id}"]`)) ferma = null;
+  };
   let chiusi = $state<Record<string, boolean>>({ 'Non può': true });
+  // Chi ha appena cambiato risposta si vede arrivare, anche in un gruppo chiuso: sparire sembra un errore.
+  const visti = new Map<number, string>();
+  $effect.pre(() => {
+    for (const { id, stato } of r.people) {
+      if (visti.has(id) && visti.get(id) !== stato) untrack(() => (chiusi[stato] = false));
+      visti.set(id, stato);
+    }
+  });
   const posto = (p: Persona) => (ferma?.id === p.id ? ferma.stato : p.stato);
   const conta = (stato: string) => r.people.filter((p) => p.stato === stato).length;
   const trovati = $derived(conta('Ci sta'));
@@ -38,7 +52,7 @@
       // Chi aspetta da più tempo sta in cima.
       if (stato === 'Contattato')
         persone.sort(
-          (x, y) => (x.contattato_il ?? '').localeCompare(y.contattato_il ?? '') || x.id - y.id,
+          (x, y) => (x.contattato_il ?? '9').localeCompare(y.contattato_il ?? '9') || x.id - y.id,
         );
       if (!persone.length) return [];
       return [
@@ -49,24 +63,49 @@
   );
   const AIUTI: Record<string, string> = {
     'Da contattare':
-      'Forse non si aspettano la tua chiamata: di’ subito chi sei e chi ti ha dato il nome.',
-    Contattato: 'In cima c’è chi aspetta da più tempo.',
+      'Forse non si aspettano la tua chiamata: di’ subito chi sei e chi ti ha dato il nome. Appena hai scritto o telefonato, segna «In attesa».',
+    Contattato: 'In cima c’è chi aspetta da più tempo. Quando risponde, segna «Ci sta» o «Non può».',
   };
   const durata = () =>
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260;
   // Aperto se non c'è ancora nessuno. Poi resta come lo lascia chi scrive: di solito i nomi sono più di uno.
   let aggiungi = $state(untrack(() => !r.people.length));
+  const messaggio = $derived(a.docs?.messaggio ?? '');
   let copiato = $state('');
-  async function copia() {
+  let leggi = $state(false);
+  async function copia(testo: string, fatto: string, altrimenti: string) {
     try {
-      await navigator.clipboard.writeText(documento.url);
-      copiato = 'Copiato ✓';
+      await navigator.clipboard.writeText(testo);
+      copiato = fatto;
+      return true;
     } catch {
-      copiato = 'Non riesco a copiarlo: apri il vademecum e copia l’indirizzo da lì.';
+      copiato = altrimenti;
+      return false;
     }
-    setTimeout(() => (copiato = ''), 4000);
   }
+  const copiaMessaggio = async () => {
+    const riuscito = await copia(
+      messaggio,
+      'Copiato ✓ Incollalo in WhatsApp. Prima di mandarlo cambia le parti fra parentesi quadre.',
+      'Non riesco a copiarlo. È qui sotto: tieni premuto sul testo e copialo da lì.',
+    );
+    if (!riuscito) leggi = true;
+  };
+  const copiaLink = () =>
+    copia(
+      documento.url,
+      'Link copiato ✓',
+      'Non riesco a copiarlo: apri il vademecum e copia l’indirizzo da lì.',
+    );
 </script>
+
+<svelte:document
+  onclick={altrove}
+  onfocusin={altrove}
+  onpointerdowncapture={() => (premuto = true)}
+  onpointerupcapture={() => setTimeout(() => (premuto = false))}
+  onpointercancelcapture={() => (premuto = false)}
+/>
 
 <section class="panel form conto">
   <h2>{mio ? 'Ne hai trovati' : 'Trovati'} {trovati} su {posti}</h2>
@@ -84,21 +123,30 @@
 </section>
 
 {#if documento}
-  <section class="panel documento">
-    <div>
-      <h2 class="h2">Il vademecum da mandare</h2>
-      <p class="note">
-        Spiega a un possibile Capo Corso {documento.di} che cosa farà, in quali giorni e quanto costa. Nella
-        guida qui sopra c’è il messaggio già scritto, con questo link dentro.
-      </p>
-    </div>
+  <section class="panel form documento">
+    <h2 class="h2">Che cosa mandare</h2>
+    {#if messaggio}<p>
+        Il messaggio è già scritto. Copialo, incollalo in WhatsApp e cambia le parti fra parentesi
+        quadre. Dentro c’è già il link al vademecum, che spiega a un possibile Capo Corso {documento.di} che
+        cosa farà, in quali giorni e quanto costa.
+      </p>{:else}<p>
+        Il vademecum spiega a un possibile Capo Corso {documento.di} che cosa farà, in quali giorni e quanto
+        costa.
+      </p>{/if}
     <div class="row">
-      <a class="btn sm" href={documento.url} target="_blank" rel="noreferrer">
+      {#if messaggio}<button type="button" class="btn sm" onclick={copiaMessaggio}>
+          Copia il messaggio
+        </button>{/if}
+      <a class="btn sm" class:alt={!!messaggio} href={documento.url} target="_blank" rel="noreferrer">
         Vademecum per i Capi Corso {documento.di} ↗
       </a>
-      <button type="button" class="btn alt sm" onclick={copia}>Copia il link</button>
+      <button type="button" class="btn alt sm" onclick={copiaLink}>Copia il link</button>
     </div>
-    <p class="note" role="status">{copiato}</p>
+    <p class="stato" role="status">{copiato}</p>
+    {#if messaggio}<details bind:open={leggi}>
+        <summary>Leggi il messaggio</summary>
+        <p class="messaggio">{messaggio}</p>
+      </details>{/if}
   </section>
 {/if}
 
@@ -107,6 +155,7 @@
     {#each voci as voce (voce.k)}
       <div
         animate:flip={{ duration: durata }}
+        data-persona={voce.person?.id}
         hidden={!!voce.person && chiusi[voce.stato] && ferma?.id !== voce.person.id}
       >
         {#if voce.person}
@@ -115,10 +164,11 @@
             {person}
             {r}
             oggi={a.today}
-            scrive={(si) => {
-              if (si && ferma?.id !== person.id) ferma = { id: person.id, stato: voce.stato };
-              else if (!si && ferma?.id === person.id) ferma = null;
+            tieni={() => {
+              if (ferma?.id !== person.id) ferma = { id: person.id, stato: voce.stato };
             }}
+            lascia={() => (ferma = null)}
+            mostra={() => (chiusi[voce.stato] = false)}
           />
         {:else}
           <h2 class="gruppo" data-stato={voce.stato}>
@@ -151,7 +201,7 @@
     <summary>Aggiungi una persona</summary>
     <Capo person={null} {r} oggi={a.today} />
   </details>
-  {#if !mio}<Elenco ambito={c.ambito} corsi={a.courses.filter((x) => x.ambito === c.ambito)} />{/if}
+  {#if !mio}<Elenco ambito={c.ambito} tutti={a.courses} />{/if}
 {/if}
 
 <style>
@@ -186,24 +236,29 @@
   .documento p {
     margin: 0;
   }
-  .documento {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 24px;
-  }
-  .documento > div:first-child {
-    flex: 1 1 340px;
-  }
   .documento .row {
     gap: 10px;
   }
-  .documento [role='status']:empty {
+  .stato {
+    font-weight: 700;
+  }
+  .stato:empty {
     display: none;
   }
-  .documento [role='status'] {
-    flex-basis: 100%;
+  .documento summary {
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .messaggio {
+    margin-top: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    background: #fff;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    user-select: text;
   }
   .squadra {
     display: flex;

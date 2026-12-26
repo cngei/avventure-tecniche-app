@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { editor } from '../forms';
-  import { giorniFra, gruppi, states } from '../domain';
+  import { numeriDi } from '../telefoni';
+  import { giorniFra, gruppi, norm, states } from '../domain';
   import type { Dashboard } from '../server/dashboard';
   type Corso = NonNullable<Dashboard['course']>;
   // Senza persona è il modulo per aggiungerne una.
@@ -9,13 +10,19 @@
     person,
     r,
     oggi,
-    scrive,
+    tieni,
+    lascia,
+    mostra,
   }: {
     person: Corso['people'][number] | null;
     r: Corso;
     oggi: string;
-    /** Vero mentre il cursore è dentro la scheda aperta. */
-    scrive?: (si: boolean) => void;
+    /** Si sta lavorando in questa scheda aperta: non cambi posto. */
+    tieni?: () => void;
+    /** La scheda si è chiusa. */
+    lascia?: () => void;
+    /** C'è un errore da far vedere, anche se il suo gruppo è chiuso. */
+    mostra?: () => void;
   } = $props();
   const server = () => ({
     nome: person?.nome ?? '',
@@ -34,12 +41,27 @@
     const n = giorniFra(person.contattato_il, oggi);
     return n < 1 ? 'Contattato oggi' : n === 1 ? 'In attesa da ieri' : `In attesa da ${n} giorni`;
   });
+  // Due numeri nella stessa casella diventano due pulsanti.
+  const numeri = $derived(numeriDi(v.telefono));
+  const gemelle = $derived(
+    person || !v.nome.trim()
+      ? 0
+      : r.people.filter((p) => norm(p.nome ?? '').trim() === norm(v.nome).trim()).length,
+  );
   const riga = $derived([v.sezione, v.profilo && 'Profilo ' + v.profilo.toLowerCase()].filter(Boolean));
 </script>
 
 {#snippet campi()}
   <div class="row">
-    <label>Nome e cognome<input name="nome" required={!person} bind:value={v.nome} /></label>
+    <label>
+      Nome e cognome<input
+        name="nome"
+        required={!person || !!person.nome}
+        pattern=".*\S.*"
+        title="Scrivi il nome"
+        bind:value={v.nome}
+      />
+    </label>
     <label>Sezione<input name="sezione" bind:value={v.sezione} /></label>
     <label>Telefono<input name="telefono" type="tel" bind:value={v.telefono} /></label>
     <label>Email<input name="email" type="email" bind:value={v.email} /></label>
@@ -64,7 +86,11 @@
   method="post"
   class={person ? 'capo' : ''}
   data-stato={person ? v.stato : undefined}
-  oninvalidcapture={() => (aperta = true)}
+  oninvalidcapture={() => {
+    aperta = true;
+    mostra?.();
+  }}
+  onfocusin={() => aperta && tieni?.()}
   use:editor={{
     auto: !!person && r.capiEditable,
     base: r.versions['staff:' + person?.id],
@@ -85,7 +111,11 @@
         class="apri"
         aria-expanded={aperta}
         aria-controls={corpo}
-        onclick={() => (aperta = !aperta)}
+        onclick={() => {
+          aperta = !aperta;
+          if (aperta) tieni?.();
+          else lascia?.();
+        }}
       >
         <span class="freccia" aria-hidden="true">▸</span>
         <span class="chi">
@@ -95,10 +125,12 @@
           {#if v.note}<span class="nota">{v.note}</span>{/if}
         </span>
       </button>
-      {#if v.telefono}<a class="tel" href={'tel:' + v.telefono.replace(/[^\d+]/g, '')}>
-          <span aria-hidden="true">✆</span>
-          {v.telefono}
-        </a>{:else}<span class="tel vuoto">Numero da trovare</span>{/if}
+      <div class="numeri">
+        {#each numeri as numero}<a class="tel" href={'tel:' + numero.tel}>
+            <span aria-hidden="true">✆</span>
+            {numero.testo}
+          </a>{:else}<span class="tel vuoto">{v.telefono || 'Numero da trovare'}</span>{/each}
+      </div>
       <select
         name="stato"
         aria-label={'Stato di ' + (v.nome || 'questa persona')}
@@ -108,16 +140,7 @@
         {#each gruppi as g}<option value={g.stato}>{g.scelta}</option>{/each}
       </select>
     </div>
-    <fieldset
-      disabled={!r.capiEditable}
-      id={corpo}
-      class="form corpo"
-      hidden={!aperta}
-      onfocusin={() => scrive?.(true)}
-      onfocusout={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) scrive?.(false);
-      }}
-    >
+    <fieldset disabled={!r.capiEditable} id={corpo} class="form corpo" hidden={!aperta}>
       {@render campi()}
       <div class="row">
         <button class="btn sm">Salva</button>
@@ -127,6 +150,9 @@
   {:else}
     <fieldset disabled={!r.capiEditable} class="form">
       {@render campi()}
+      {#if gemelle}<p class="warning" role="status">
+          In questo corso c’è già una scheda con questo nome. Se è la stessa persona, apri quella.
+        </p>{/if}
       <div class="row"><button class="btn sm">+ Aggiungi un Capo Corso</button></div>
     </fieldset>
   {/if}
@@ -136,8 +162,9 @@
   .capo {
     --tinta: var(--panel);
     --bordo: var(--line2);
+    --filo: #b7c9c0;
     background: var(--tinta);
-    border: 1px solid color-mix(in srgb, var(--bordo) 55%, white);
+    border: 1px solid var(--filo);
     border-left: 7px solid var(--bordo);
     border-radius: 16px;
     transition:
@@ -147,14 +174,17 @@
   .capo[data-stato='Contattato'] {
     --tinta: #fff5cf;
     --bordo: #d99a00;
+    --filo: #ebc873;
   }
   .capo[data-stato='Ci sta'] {
     --tinta: #dcf5e7;
     --bordo: #00915f;
+    --filo: #73c4a7;
   }
   .capo[data-stato='Non può'] {
     --tinta: #fbe3df;
     --bordo: #b8392e;
+    --filo: #d89a94;
   }
   .testa {
     display: grid;
@@ -210,6 +240,12 @@
     text-overflow: ellipsis;
     color: var(--soft);
   }
+  .numeri {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
   .tel {
     padding: 10px 14px;
     border-radius: 99px;
@@ -217,8 +253,9 @@
     background: #fff;
     font-weight: 800;
     font-size: 14px;
+    text-align: center;
     text-decoration: none;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .tel.vuoto {
     border-style: dashed;
@@ -237,7 +274,7 @@
   }
   .corpo {
     border: 0;
-    border-top: 1px solid color-mix(in srgb, var(--bordo) 40%, white);
+    border-top: 1px solid var(--filo);
     margin: 0 16px;
     padding: 16px 0;
   }
@@ -259,9 +296,8 @@
       font-size: 13px;
       padding: 11px 8px;
     }
-    .tel {
+    .numeri {
       margin-left: 8px;
-      width: calc(100% - 8px);
     }
   }
   @media (prefers-reduced-motion: reduce) {
