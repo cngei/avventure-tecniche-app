@@ -15,7 +15,7 @@ import {
   today,
   type Abstract,
 } from '../domain';
-import { leggiElenco } from '../elenco';
+import { elencoSbagliato, leggiElenco } from '../elenco';
 import {
   budget,
   corsi,
@@ -184,6 +184,19 @@ async function claimVersion(tx: Tx, code: string, action: string, id: string, f:
       set: { versione },
     });
 }
+/** Si elimina solo quello che si è visto: se intanto un'altra persona l'ha cambiato, prima si guarda. */
+async function ancoraUguale(tx: Tx, code: string, modulo: string, f: FormData) {
+  // Una finestra aperta da prima di questo controllo non dichiara nulla.
+  if (!f.has('versione_nuova')) return;
+  const [current] = await tx
+    .select()
+    .from(versioniModuli)
+    .where(and(eq(versioniModuli.corso, code), eq(versioniModuli.modulo, modulo)));
+  const ora = current?.versione ?? '';
+  const nostra = ora.split(':')[0] === String(f.get('versione_nuova')).split(':')[0];
+  if (ora !== f.get('versione_base') && !nostra)
+    error(412, { message: 'Modificato in un’altra finestra', versione: ora });
+}
 const gone = () => error(410, 'Questa voce è stata eliminata in un’altra finestra.');
 
 async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: FormData) {
@@ -295,9 +308,17 @@ export async function caricaCapi(tx: Tx, p: Profile, f: FormData) {
     .orderBy(corsi.codice)
     .for('update');
   if (!tutti.length || !tutti.every((c) => scope(p, c))) error(403, 'Contesto non assegnato');
-  const { persone } = leggiElenco(z.string().max(100_000).parse(f.get('elenco')), tutti);
+  const ovunque = await tx
+    .select({ codice: corsi.codice, nome: corsi.nome, ambito: corsi.ambito })
+    .from(corsi);
+  const testo = z.string().parse(f.get('elenco'));
+  if (testo.length > 100_000)
+    error(400, 'L’elenco è troppo lungo per una volta sola: incollane metà, poi l’altra metà.');
+  const { persone, altrove } = leggiElenco(testo, tutti, ambito, ovunque);
+  if (!persone.length && altrove.length) error(400, elencoSbagliato(altrove[0].ambito, ambito));
   if (!persone.length)
     error(400, 'Non ho trovato nessun nome. Copia le righe dal foglio e incollale qui.');
+  let aggiunte = 0;
   for (const c of tutti) {
     const nuove = persone.filter((x) => x.corso === c.codice);
     if (!nuove.length) continue;
@@ -309,6 +330,7 @@ export async function caricaCapi(tx: Tx, p: Profile, f: FormData) {
       ),
     );
     const mancano = nuove.filter((x) => !gia.has(norm(x.nome)));
+    aggiunte += mancano.length;
     if (mancano.length)
       await tx.insert(capi).values(
         mancano.map((x) => ({
@@ -322,6 +344,17 @@ export async function caricaCapi(tx: Tx, p: Profile, f: FormData) {
         })),
       );
   }
+  const cera = persone.length - aggiunte;
+  return [
+    aggiunte
+      ? aggiunte === 1
+        ? 'Aggiunta una persona'
+        : `Aggiunte ${aggiunte} persone`
+      : 'Nessun nome nuovo',
+    cera ? (cera === 1 ? 'una c’era già' : `${cera} c’erano già`) : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormData) {
   approved(p);
@@ -359,6 +392,7 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
         : undefined;
       if (action === 'deleteStaff') {
         if (!where) error(400);
+        await ancoraUguale(tx, code, 'staff:' + id, f);
         await tx.delete(capi).where(where);
         return;
       }
@@ -379,9 +413,13 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
           .set({
             ...data,
             ...updated,
-            // Si conta da quando si è chiamato, non da quando si è corretto un numero.
-            contattato_il: sql`case when ${data.stato}='Da contattare' then null
-              when ${data.stato}='Contattato' and ${capi.stato}<>'Contattato' then ${today()}::date
+            // Si conta da quando si è chiamato, non da quando si è corretto un numero. Chi sbaglia tasto
+            // e torna indietro entro un'ora ritrova i giorni che c'erano. Dopo, è un'attesa nuova.
+            contattato_il: sql`case when ${data.stato}='Contattato' and ${capi.stato}<>'Contattato'
+              and (${capi.contattato_il} is null or ${capi.aggiornato_il}<now()-interval '1 hour')
+              then ${today()}::date
+              when ${data.stato}<>'Contattato' and ${capi.stato}<>'Contattato'
+              and ${capi.aggiornato_il}<now()-interval '1 hour' then null
               else ${capi.contattato_il} end`,
           })
           .where(where);

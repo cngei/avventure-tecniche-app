@@ -70,6 +70,7 @@ export const actions = {
     }
     try {
       let gia: Awaited<ReturnType<typeof ripetuto>> = null;
+      let detto: string | undefined;
       const removed = await db.transaction(async (tx) => {
         const [stored] = await tx.select().from(profili).where(eq(profili.user_id, id)).for('update');
         if (!stored || stored.keycloak_admin !== locals.profile?.keycloak_admin) error(401);
@@ -81,7 +82,7 @@ export const actions = {
         approved(p);
         if (action === 'manage') return manage(tx, p, f);
         if (action === 'numeri') return saveNumbers(tx, p, f);
-        if (action === 'elenco') return caricaCapi(tx, p, f);
+        if (action === 'elenco') return void (detto = await caricaCapi(tx, p, f));
         if (action === 'title') return setTitle(tx, p, f);
         if (action === 'bio') return saveBio(tx, p.user_id, f);
         if (['ask', 'perso', 'answer', 'escalate', 'vote'].includes(action))
@@ -96,7 +97,7 @@ export const actions = {
             ? effectiveProfile(profile)
             : null;
       }
-      return { success: true, ...(gia as { ripetuto: boolean; uguale: boolean } | null) };
+      return { success: true, detto, ...(gia as { ripetuto: boolean; uguale: boolean } | null) };
     } catch (e) {
       if (e instanceof ZodError)
         return fail(400, {

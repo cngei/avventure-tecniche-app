@@ -439,6 +439,8 @@ async function rimettiCampo(
       error(409, 'I minuti di questo momento sono la somma della scaletta: rimetti la scaletta.');
     // Un materiale portato da casa non ha prezzo: se torna il prezzo, si compra.
     if (campo === 'costo_unitario') set.da_casa = false;
+    // Con «In attesa» tornano anche i giorni passati ad aspettare.
+    if (tabella === 'capi_corso' && campo === 'stato') set.contattato_il = d.contattato_il ?? null;
     // I minuti di un momento sono la somma della sua scaletta.
     if (campo === 'scaletta' && minuti(valore)) set.durata_min = minuti(valore);
     await tx.update(tavola).set(set).where(dove);

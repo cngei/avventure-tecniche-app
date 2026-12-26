@@ -5,9 +5,9 @@
   import { untrack } from 'svelte';
   import { browser } from '$app/env';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
-  import { page } from '$app/state';
+  import { page, updated } from '$app/state';
   import { freschi, paginaDi, persona } from '#lib/dati.ts';
-  import { riuscito } from '#lib/avvisi.ts';
+  import { avvisi, riuscito } from '#lib/avvisi.ts';
   import { apriBozze, togliTutte } from '#lib/bozze.ts';
   const USCIRE =
     'Hai scritto qualcosa che non è ancora salvato. Se esci, si perde. Vuoi uscire lo stesso?';
@@ -29,7 +29,13 @@
     )
       cancel();
   }
-  beforeNavigate(({ cancel, willUnload }) => {
+  // Toccare un numero di telefono non fa uscire dalla pagina, ma il browser lo tratta come un'uscita.
+  let chiamata = 0;
+  const chiama = (e: MouseEvent) => {
+    if ((e.target as Element).closest?.('a[href^="tel:"]')) chiamata = Date.now();
+  };
+  beforeNavigate(({ cancel, willUnload, to, type }) => {
+    if (to?.url.protocol === 'tel:' || (type === 'leave' && Date.now() - chiamata < 1000)) return;
     // Vale una volta sola: se l'uscita poi si ferma, da qui si torna ad avvisare.
     const decisa = esce;
     esce = false;
@@ -38,6 +44,21 @@
   });
   afterNavigate(() => {
     navigazione.attiva = false;
+  });
+  // Una pagina rimasta aperta mentre esce una versione nuova tiene i difetti di quella vecchia.
+  const VERSIONE = {};
+  $effect(() => {
+    if (!updated.current) return;
+    untrack(() =>
+      avvisi.set(VERSIONE, {
+        testo:
+          'C’è una versione nuova dell’app. Finisci pure la frase che stai scrivendo, poi ricarica la pagina.',
+        azioni: [
+          { nome: 'Ricarico la pagina', fai: () => location.reload() },
+          { nome: 'Più tardi', fai: () => avvisi.delete(VERSIONE) },
+        ],
+      }),
+    );
   });
   import './ui.css';
   import logo from '#lib/assets/logo-cn27.svg';
@@ -132,6 +153,8 @@
     return () => clearTimeout(t);
   });
 </script>
+
+<svelte:document onclickcapture={chiama} />
 
 <svelte:head><title>Avventure Tecniche · CN27</title><link rel="icon" href={logo} /></svelte:head>
 <svelte:window
