@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { createServer } from 'vite';
 import { demoIssuer } from './issuer.ts';
@@ -27,6 +27,11 @@ try {
   await db.end();
 }
 
+// Le pagine aspettano che tutte le schermate siano preparate. Se il browser chiede lo stile di una schermata
+// non ancora preparata, Vite gli dà il file sorgente e se lo ricorda: la pagina resta storta fino al riavvio.
+let apri = () => {};
+const pronta = new Promise<void>((ok) => (apri = ok));
+
 const server = await createServer({
   server: { host: '0.0.0.0', port: 5173, strictPort: true },
   plugins: [
@@ -35,6 +40,7 @@ const server = await createServer({
       enforce: 'pre',
       configureServer(vite) {
         const handler = demoIssuer(issuer, origin);
+        vite.middlewares.use((_req, _res, next) => void pronta.then(() => next()));
         // Keep the login cookie and the callback on the same hostname.
         vite.middlewares.use((req, res, next) => {
           if (req.headers.host !== 'localhost:5173') return next();
@@ -49,6 +55,10 @@ const server = await createServer({
   ],
 });
 await server.listen();
+for (const cartella of ['src/lib/components', 'src/routes'])
+  for (const file of await readdir(cartella))
+    if (file.endsWith('.svelte')) await server.transformRequest(`/${cartella}/${file}`);
+apri();
 console.log(
   'Demo pronta → ' + origin + ' · Premi “Accedi con CNGEI” per scegliere un profilo di prova.',
 );
