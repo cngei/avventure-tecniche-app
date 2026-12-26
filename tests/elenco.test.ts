@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { leggiElenco } from '../src/lib/elenco';
+import { messaggioPronto } from '../src/lib/messaggio';
 
 const corsi = [
   { codice: 'AV1', nome: 'Pionierismo' },
@@ -35,5 +37,110 @@ test('senza titoli valgono le colonne del foglio, con i titoli conta il loro nom
   expect(leggiElenco('Nome\tNumero\tCorso\nElena Finta\t000 4\tPionierismo', corsi).persone).toEqual([
     { corso: 'AV1', nome: 'Elena Finta', telefono: '000 4', note: '' },
   ]);
-  expect(leggiElenco('', corsi)).toEqual({ persone: [], saltate: [] });
+  expect(leggiElenco('', corsi)).toEqual({ persone: [], saltate: [], doppie: [], altrove: [] });
+});
+test('ostile 8, punto 1: l’elenco di un altro contesto si riconosce, anche se i corsi hanno lo stesso nome', () => {
+  const qui = corsi.map((c) => ({ ...c, ambito: 'Avamposto' }));
+  const tutti = [
+    ...qui,
+    { codice: 'ER5', nome: 'Pionierismo', ambito: 'Erranti' },
+    { codice: 'ER1', nome: 'Animazione', ambito: 'Erranti' },
+  ];
+  const altro = (testo: string) => {
+    const { persone, altrove } = leggiElenco(testo, qui, 'Avamposto', tutti);
+    return persone.length ? '' : (altrove[0]?.ambito ?? '');
+  };
+  const riga = 'Pionierismo\tM\tAnna Finta\t000 1\t';
+  expect(altro('Erranti: i possibili Capi Corso\n' + riga)).toBe('Erranti');
+  expect(altro('\tERRANTI\n' + riga)).toBe('Erranti');
+  expect(altro(riga + '\nAnimazione\tM\tBea Finta\t000 2\t')).toBe('Erranti');
+  // Quello giusto passa, anche con un corso scritto male o una nota che nomina un altro contesto.
+  expect(altro(foglio)).toBe('');
+  expect(altro('Pionierismo\tM\tAnna Finta\t000 1\tL’ha proposta Erranti')).toBe('');
+});
+test('ostile 8, punto 5: celle con un «a capo», colonne con altri nomi, due persone con lo stesso nome', () => {
+  const righe = [
+    'Corso\tNome e cognome\tCellulare\tNote',
+    'Pionierismo\t"Anna\nFinta"\t000 1\t"Dice ""forse"""',
+    'Pionierismo\t"Baloo" Finto\t000 2',
+    'Pionierismo\tMarco Finto\t000 3',
+    'Pionierismo\tMarco Finto\t000 4',
+  ].join('\r\n');
+  const { persone, doppie, saltate } = leggiElenco(righe, corsi);
+  expect(persone.map((p) => [p.nome, p.telefono, p.note])).toEqual([
+    ['Anna Finta', '000 1', 'Dice "forse"'],
+    ['"Baloo" Finto', '000 2', ''],
+    ['Marco Finto', '000 3', ''],
+  ]);
+  expect(doppie).toEqual(['Marco Finto (AV1)']);
+  expect(saltate).toEqual([]);
+  const [eva] = leggiElenco('Corso\tNome\tCognome\tTel.\nAV8\tEva\tFinta\t000 5', corsi).persone;
+  expect(eva).toMatchObject({ nome: 'Eva Finta', telefono: '000 5' });
+});
+test('ostile 8, punto 11: il messaggio pronto ha solo le parti del suo contesto', () => {
+  // Il testo vero della guida, com'è nella migrazione.
+  const sql = readFileSync('drizzle/0024_testi_semplici.sql', 'utf8');
+  const guida = sql.slice(sql.lastIndexOf('Ciao [Nome]!'));
+  const chi = { corso: 'Corso $& di prova', nome: 'Marta', cognome: 'Finta' };
+  for (const ambito of ['Crocevia', 'Avamposto', 'Erranti']) {
+    const m = messaggioPronto(guida, { ambito, ...chi }).messaggio;
+    expect(m).toContain('Sono Marta Finta. Sto preparando il corso di Corso $& di prova per');
+    // Restano da scrivere solo le due cose che sa chi scrive.
+    const resta = ['[Nome]', '[Ci siamo conosciuti a… / Il tuo nome me l’ha dato…]'];
+    expect(m.replace('[link al documento del tuo contesto]', '').match(/\[[^\]]*\]/g)).toEqual(resta);
+    expect(m).not.toContain('**');
+    expect(m.includes('più il viaggio')).toBe(ambito === 'Crocevia');
+    expect(m.includes('Cerchiamo due persone per ogni gruppo')).toBe(ambito !== 'Erranti');
+    expect(m.includes('Cerchiamo persone che conoscano bene la tecnica')).toBe(ambito === 'Erranti');
+    expect(m.endsWith('Grazie!\nMarta')).toBe(true);
+  }
+  const vuota = messaggioPronto('Una guida senza messaggio', { ambito: 'Erranti', corso: 'x' });
+  expect(vuota).toEqual({ guida: 'Una guida senza messaggio', messaggio: '' });
+});
+test('ostile 9, punti 3, 4 e 5: una riga estranea, una virgoletta spaiata, la colonna del Maestro', () => {
+  const qui = [
+    { codice: 'AV1', nome: 'Pionierismo', ambito: 'Avamposto' },
+    { codice: 'AV2', nome: 'Sfide Globali', ambito: 'Avamposto' },
+  ];
+  const tutti = [
+    ...qui,
+    { codice: 'ER5', nome: 'Pionierismo', ambito: 'Erranti' },
+    { codice: 'CR3', nome: 'Vela', ambito: 'Crocevia' },
+  ];
+  const leggi = (testo: string) => leggiElenco(testo, qui, 'Avamposto', tutti);
+  const nomi = (testo: string) => leggi(testo).persone.map((p) => p.nome);
+  const giusto =
+    'Pionierismo\tM\tAda Finta\t000 1\nSfide Globali\tM\tBea Finta\t000 2\nSfide Globali\tM\tEva Finta\t000 3';
+  // Una riga di «Vela» si mostra e non ferma le altre. Nemmeno un appunto in fondo.
+  const misto = leggi(giusto + '\nVela\tM\tUgo Finto\t000 4\nCrocevia e Erranti hanno la loro pagina');
+  expect(misto.persone).toHaveLength(3);
+  expect(misto.altrove).toEqual([{ ambito: 'Crocevia', riga: 'Vela · M · Ugo Finto · 000 4' }]);
+  // Due pagine incollate insieme: ogni titolo vale per le sue righe.
+  const insieme = `Erranti: i possibili Capi Corso\nPionierismo\tM\tIvo Finto\t000 5\nAvamposto: i possibili Capi Corso\n${giusto}`;
+  expect(nomi(insieme)).toEqual(['Ada Finta', 'Bea Finta', 'Eva Finta']);
+  expect(leggi(insieme).altrove.map((x) => x.ambito)).toEqual(['Erranti']);
+  // Una virgoletta aperta per sbaglio non si mangia le righe dopo.
+  const spaiata =
+    'Pionierismo\tM\tAda Finta\t000 1\t"forse\nPionierismo\tM\tBea Finta\t000 2\t\nSfide Globali\tM\tEva Finta\t000 3\tdice "sì"\nSfide Globali\tM\tIda Finta\t000 4\t';
+  expect(leggi(spaiata).persone.map((p) => [p.nome, p.telefono])).toEqual([
+    ['Ada Finta', '000 1'],
+    ['Bea Finta', '000 2'],
+    ['Eva Finta', '000 3'],
+    ['Ida Finta', '000 4'],
+  ]);
+  const colonne =
+    'Corso\tNome del Maestro\tTelefono del Maestro\tPossibile Capo Corso\tTelefono\nPionierismo\tMara Maestra\t000 9\tAda Finta\t000 1';
+  expect(leggi(colonne).persone).toEqual([
+    { corso: 'AV1', nome: 'Ada Finta', telefono: '000 1', note: '' },
+  ]);
+});
+test('ostile 9: il messaggio si trova anche se la guida viene ritoccata', () => {
+  const guida = 'Prima.\n\nCiao [Nome],\n\nSono [Nome e cognome].\n\nGrazie.\n[Nome]\n\nDopo [Nome].';
+  const { messaggio } = messaggioPronto(guida, {
+    ambito: 'Erranti',
+    corso: 'x',
+    nome: 'Ada',
+    cognome: 'F',
+  });
+  expect(messaggio).toBe('Ciao [Nome],\n\nSono Ada F.\n\nGrazie.\nAda');
 });
