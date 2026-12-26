@@ -2,7 +2,17 @@ import { eq, desc, inArray, sql, getTableColumns } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { marked } from 'marked';
 import sanitize from 'sanitize-html';
-import { scope, cost, choices, today, stages, delivered, documentoCapi } from '../domain';
+import {
+  scope,
+  cost,
+  choices,
+  today,
+  stages,
+  delivered,
+  documentoCapi,
+  VADEMECUM_CAPI,
+} from '../domain';
+import { messaggioPronto } from '../messaggio';
 import { db } from './db';
 import {
   corsi,
@@ -121,10 +131,12 @@ export async function report(courses: (typeof corsi.$inferSelect)[]) {
       .reduce((s, m) => s + (cost(m, c).euro ?? 0), 0),
   }));
 }
-async function document(slug: string, ambito?: string) {
+async function document(slug: string, chi?: Parameters<typeof messaggioPronto>[1]) {
   const [doc] = await db.select().from(documenti).where(eq(documenti.slug, slug));
   if (!doc) return null;
-  const text = fill(doc.md, { ...(await textVars(db)), ...documentoCapi(ambito) });
+  const { guida, messaggio } = chi ? messaggioPronto(doc.md, chi) : { guida: doc.md, messaggio: '' };
+  const valori = { ...(await textVars(db)), ...documentoCapi(chi?.ambito) };
+  const text = fill(guida, valori);
   const markdown =
     slug === 'spunti' ? text.replace(/^## (.*)restituzione/gim, '## $1Rielaborazione') : text;
   const sections = markdown.split(/(?=^## )/m).map((block, i) => ({
@@ -132,7 +144,12 @@ async function document(slug: string, ambito?: string) {
     title: block.match(/^## (.*)/)?.[1] ?? 'Introduzione',
     body: sanitize(marked.parse(block.replace(/\]\(#\/([a-z-]+)\)/g, '](?v=$1)'), { async: false })),
   }));
-  return { slug, title: doc.titolo, sections };
+  // Da incollare in WhatsApp: l'indirizzo e basta, senza le parentesi del markdown.
+  const daCopiare = fill(messaggio, {
+    ...valori,
+    link_capi: VADEMECUM_CAPI[chi?.ambito ?? '']?.url ?? '',
+  });
+  return { slug, title: doc.titolo, sections, messaggio: daCopiare };
 }
 export async function dashboard(p: Profile, url: URL) {
   approved(p);
@@ -151,6 +168,10 @@ export async function dashboard(p: Profile, url: URL) {
   const crew = ['equipaggio', 'rubrica', 'carta'].includes(view);
   const guide = ['scheda', 'corso', 'capi', 'riunioni', 'calendario', 'numeri'].includes(view);
   const slug = guide ? 'guida-' + view : view;
+  const corso = courses.find((c) => c.codice === code);
+  // Il messaggio lo firma il Maestro. Gli altri lo vedono con il posto per il nome.
+  const firma = p.ruolo === 'maestro' ? { nome: p.nome, cognome: p.cognome } : {};
+  const destinatario = corso && { ambito: corso.ambito, corso: corso.nome, ...firma };
   const [
     course,
     docs,
@@ -168,7 +189,7 @@ export async function dashboard(p: Profile, url: URL) {
   ] = await Promise.all([
     planning && code ? readCourse(p, code, view) : null,
     guide || ['ambiti', 'vademecum', 'spunti', 'vademecum-archivio'].includes(view)
-      ? document(slug, view === 'capi' ? courses.find((c) => c.codice === code)?.ambito : undefined)
+      ? document(slug, view === 'capi' ? destinatario : undefined)
       : null,
     view === 'persone'
       ? db
