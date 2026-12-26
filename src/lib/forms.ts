@@ -265,6 +265,8 @@ type Opzioni<T> = {
   nome?: string;
   /** Chiave della copia locale. Senza chiave non si tiene nessuna copia. */
   bozza?: string;
+  /** Qui scrivono anche altre persone, non solo il Maestro. */
+  insieme?: boolean;
 };
 
 // Serialize saves for each editor. Keep the submit button for explicit actions
@@ -481,7 +483,9 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     chiedi(
       rimesso
         ? 'Non salvato: un Responsabile di Area ha appena rimesso qui un testo che era andato perso. Guardalo prima di continuare: quello che hai appena scritto non si perde. Se invece tieni la versione che vedi qui, il testo rimesso sparisce di nuovo.'
-        : 'Hai aperto questa pagina due volte e i due testi sono diversi. Puoi tenerne uno solo e l’altro si perde. Quale tieni?',
+        : o.insieme
+          ? 'Mentre scrivevi, un’altra persona o un’altra finestra ha cambiato questa scheda. Puoi tenere una versione sola e l’altra si perde. Quale tieni?'
+          : 'Hai aperto questa pagina due volte e i due testi sono diversi. Puoi tenerne uno solo e l’altro si perde. Quale tieni?',
     );
   }
   function offri(bozze: Awaited<ReturnType<typeof trovaBozze>>, motivo?: string) {

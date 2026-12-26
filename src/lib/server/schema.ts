@@ -173,6 +173,8 @@ export const capi = table('capi_corso', {
   sezione: text(),
   telefono: text(),
   email: text(),
+  /** Da quando si aspetta una risposta. */
+  contattato_il: date(),
 });
 const safety = () => ({
   piano_b_situazioni: list(),

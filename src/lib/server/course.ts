@@ -11,8 +11,11 @@ import {
   ZAINO_MAX,
   states,
   scope,
+  norm,
+  today,
   type Abstract,
 } from '../domain';
+import { leggiElenco } from '../elenco';
 import {
   budget,
   corsi,
@@ -83,6 +86,7 @@ const json = <T>(s: z.ZodType<T>) =>
     })
     .pipe(s);
 
+const scriveCapi = (p: Profile) => ['maestro', 'ambito', 'admin'].includes(p.ruolo ?? '');
 // Contenuti e versioni si leggono dalla stessa fotografia: mai un testo vecchio con la versione nuova.
 export const readCourse = (p: Profile, code: string, view: string) =>
   db.transaction((tx) => leggiCorso(tx, p, code, view), {
@@ -129,6 +133,8 @@ async function leggiCorso(db: Tx, p: Profile, code: string, view: string) {
       p.ruolo === 'maestro' &&
       !delivered(rows, 'congelato') &&
       !(view === 'scheda' && delivered(rows, 'abstract')),
+    // I nomi dei Capi Corso li scrivono anche i Responsabili: di Contesto e di Area.
+    capiEditable: canRead && scriveCapi(p) && !delivered(rows, 'congelato'),
     sheet: sheet[0]?.dati ?? {},
     people,
     items,
@@ -277,6 +283,46 @@ async function saveSheet(tx: Tx, p: Profile, c: Course, rows: Delivery[], f: For
     .values({ ...values, corso: code })
     .onConflictDoUpdate({ target: schede.corso, set: values });
 }
+/** Un elenco copiato dal foglio: tanti nomi, in tutti i corsi di un contesto. Chi c'è già non si ripete. */
+export async function caricaCapi(tx: Tx, p: Profile, f: FormData) {
+  approved(p);
+  if (p.ruolo !== 'admin' && p.ruolo !== 'ambito') error(403, 'Sola lettura');
+  const ambito = text.parse(f.get('ambito'));
+  const tutti = await tx
+    .select()
+    .from(corsi)
+    .where(eq(corsi.ambito, ambito))
+    .orderBy(corsi.codice)
+    .for('update');
+  if (!tutti.length || !tutti.every((c) => scope(p, c))) error(403, 'Contesto non assegnato');
+  const { persone } = leggiElenco(z.string().max(100_000).parse(f.get('elenco')), tutti);
+  if (!persone.length)
+    error(400, 'Non ho trovato nessun nome. Copia le righe dal foglio e incollale qui.');
+  for (const c of tutti) {
+    const nuove = persone.filter((x) => x.corso === c.codice);
+    if (!nuove.length) continue;
+    const rows = await tx.select().from(consegne).where(eq(consegne.corso, c.codice));
+    if (delivered(rows, 'congelato')) error(409, c.codice + ' · ' + c.nome + ' è congelato.');
+    const gia = new Set(
+      (await tx.select({ nome: capi.nome }).from(capi).where(eq(capi.corso, c.codice))).map((x) =>
+        norm(x.nome ?? ''),
+      ),
+    );
+    const mancano = nuove.filter((x) => !gia.has(norm(x.nome)));
+    if (mancano.length)
+      await tx.insert(capi).values(
+        mancano.map((x) => ({
+          corso: x.corso,
+          nome: text.parse(x.nome),
+          telefono: text.parse(x.telefono),
+          note: text.parse(x.note),
+          sezione: '',
+          email: '',
+          profilo: '',
+        })),
+      );
+  }
+}
 export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormData) {
   approved(p);
   const code = text.parse(f.get('corso'));
@@ -287,7 +333,8 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
   if (delivered(rows, 'congelato')) error(409, 'Corso congelato');
   if (action === 'instances' && p.ruolo === 'admin') return enroll(tx, c, f);
   if (action === 'rimetti') return rimetti(tx, p, c, rows, f);
-  if (p.ruolo !== 'maestro') error(403, 'Sola lettura');
+  if (p.ruolo !== 'maestro' && !(['staff', 'deleteStaff'].includes(action) && scriveCapi(p)))
+    error(403, 'Sola lettura');
   const values = Object.fromEntries(f);
   const updated = { aggiornato_il: new Date().toISOString() };
   const id = f.get('id');
@@ -329,10 +376,22 @@ export async function changeCourse(tx: Tx, p: Profile, action: string, f: FormDa
       if (where) {
         const { rowCount } = await tx
           .update(capi)
-          .set({ ...data, ...updated })
+          .set({
+            ...data,
+            ...updated,
+            // Si conta da quando si è chiamato, non da quando si è corretto un numero.
+            contattato_il: sql`case when ${data.stato}='Da contattare' then null
+              when ${data.stato}='Contattato' and ${capi.stato}<>'Contattato' then ${today()}::date
+              else ${capi.contattato_il} end`,
+          })
           .where(where);
         if (!rowCount) gone();
-      } else await tx.insert(capi).values({ ...data, corso: code });
+      } else
+        await tx.insert(capi).values({
+          ...data,
+          corso: code,
+          contattato_il: data.stato === 'Contattato' ? today() : null,
+        });
       return;
     }
     case 'material':

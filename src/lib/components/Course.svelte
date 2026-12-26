@@ -3,7 +3,7 @@
   import { invio } from '../forms';
   import { cost, euro, nextStage, missing, delivered, dateLabel, stages } from '../domain';
   import Sheet from './Sheet.svelte';
-  import Capo from './Capo.svelte';
+  import Squadra from './Squadra.svelte';
   import Esito from './Esito.svelte';
   import { onMount } from 'svelte';
   import Planning from './Planning.svelte';
@@ -71,7 +71,10 @@
       </article>
     {/each}
   {/if}
-  {#if a.p.ruolo !== 'maestro' || a.p.corso !== c.codice}<div class="note">
+  {#if a.view === 'capi' && r.capiEditable && a.p.ruolo !== 'maestro'}<p class="note">
+      Qui scrivi anche tu: puoi aggiungere un nome, correggere un numero o segnare una risposta. A
+      chiamare, di solito, è il Maestro del corso.
+    </p>{:else if a.p.ruolo !== 'maestro' || a.p.corso !== c.codice}<div class="note">
       Sola lettura · Scrive il Maestro del corso. {#if a.p.ruolo === 'maestro'}<a href="/?v=scheda">
           Torna al tuo corso
         </a>{/if}
@@ -83,21 +86,7 @@
       nota="Tocca per leggere la regola in due minuti."
     />{#key c.specialita[0]}<Sheet {a} {r} />{/key}
   {:else if a.view === 'capi'}
-    <div class="panel form">
-      <h2>
-        Ne hai trovati {r.people.filter((p) => p.stato === 'Ci sta').length} su {c.capi_corso ??
-          c.istanze * 2}
-      </h2>
-      <p>Servono due Capi per istanza. Potete iniziare a progettare già in due.</p>
-      <p class="note">
-        Nessun nome ancora? Aggiungi chi hai in mente anche solo come ipotesi: lo stato dice a che punto
-        sei.
-      </p>
-      {#if a.p.ruolo === 'admin'}<a href="/?v=istanze">Gestisci istanze e iscritti →</a>{/if}
-    </div>
-    {#each [...r.people, ...(r.editable ? [null] : [])] as person (person?.id ?? 'new')}
-      <Capo {person} {r} />
-    {/each}
+    <Squadra {a} {r} />
   {:else if a.view === 'corso'}
     {@const next = nextStage(r.rows)}
     <details class="panel">

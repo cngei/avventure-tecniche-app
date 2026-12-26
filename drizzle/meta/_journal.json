@@ -176,6 +176,13 @@
       "when": 1798117200000,
       "tag": "0024_testi_semplici",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798300800000,
+      "tag": "0025_capi_in_attesa",
+      "breakpoints": true
     }
   ]
 }

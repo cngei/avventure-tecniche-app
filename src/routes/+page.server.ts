@@ -6,7 +6,7 @@ import { db, type Tx } from '#lib/server/db.ts';
 import { invii, profili } from '#lib/server/schema.ts';
 import { approved, effectiveProfile, type Profile } from '#lib/server/auth.ts';
 import { dashboard, publicProfile, available } from '#lib/server/dashboard.ts';
-import { changeCourse } from '#lib/server/course.ts';
+import { caricaCapi, changeCourse } from '#lib/server/course.ts';
 import { manage, setTitle, updateProfile } from '#lib/server/profiles.ts';
 import { saveBio, removePhoto } from '#lib/server/storage.ts';
 import { question } from '#lib/server/questions.ts';
@@ -81,6 +81,7 @@ export const actions = {
         approved(p);
         if (action === 'manage') return manage(tx, p, f);
         if (action === 'numeri') return saveNumbers(tx, p, f);
+        if (action === 'elenco') return caricaCapi(tx, p, f);
         if (action === 'title') return setTitle(tx, p, f);
         if (action === 'bio') return saveBio(tx, p.user_id, f);
         if (['ask', 'perso', 'answer', 'escalate', 'vote'].includes(action))
