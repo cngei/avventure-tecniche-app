@@ -68,6 +68,45 @@ export const labelHelp: Record<Label, string> = {
 export const validLabels = (list?: string[]) =>
   [...new Set(list ?? [])].filter((x): x is Label => (labels as readonly string[]).includes(x));
 export const states = ['Da contattare', 'Contattato', 'Ci sta', 'Non può'] as const;
+// La pagina dei Capi Corso: un gruppo per ogni risposta, nell'ordine in cui si lavora.
+export const gruppi: { stato: (typeof states)[number]; titolo: string; scelta: string }[] = [
+  { stato: 'Da contattare', titolo: 'Da contattare', scelta: 'Da contattare' },
+  { stato: 'Contattato', titolo: 'In attesa di risposta', scelta: 'In attesa' },
+  { stato: 'Ci sta', titolo: 'Ci stanno', scelta: 'Ci sta' },
+  { stato: 'Non può', titolo: 'Non possono', scelta: 'Non può' },
+];
+// Le pagine da mandare a un possibile Capo Corso: un documento per contesto, sul Drive.
+export const VADEMECUM_CAPI: Record<string, { di: string; url: string }> = {
+  Crocevia: {
+    di: 'di Crocevia',
+    url: 'https://docs.google.com/document/d/12LT4zeSo5Q0kv00BFNz98JQzgmAaCHmJ6g5MRQGN0L4/edit?usp=sharing',
+  },
+  Avamposto: {
+    di: 'dell’Avamposto',
+    url: 'https://docs.google.com/document/d/11bgyt4wZmj71fUgmbYeJkiFB6HBtI2kthdrbujNkNQk/edit?usp=sharing',
+  },
+  Erranti: {
+    di: 'degli Erranti',
+    url: 'https://docs.google.com/document/d/1iinSnGSjvY_pkGavVlTDE86kQh1O8lH7qPpK8TeIyfM/edit?usp=sharing',
+  },
+};
+/** I segnaposto della guida: chi ha un contesto vede solo il suo documento, gli altri li vedono tutti. */
+export function documentoCapi(ambito?: string | null) {
+  const suo = VADEMECUM_CAPI[ambito ?? ''];
+  return {
+    link_capi: suo ? `[${suo.url}](${suo.url})` : '[link al documento del tuo contesto]',
+    documento_capi: suo
+      ? `[Vademecum per i Capi Corso ${suo.di}](${suo.url}).`
+      : 'Ce n’è uno per contesto: ' +
+        Object.entries(VADEMECUM_CAPI)
+          .map(([nome, v]) => `[${nome}](${v.url})`)
+          .join(', ') +
+        '.',
+  };
+}
+/** I giorni passati fra due date scritte come 2026-12-28. */
+export const giorniFra = (da: string, a: string) =>
+  Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(da + 'T12:00:00Z')) / 86_400_000);
 export function choices(d: Abstract) {
   return (
     d.po_list ??
