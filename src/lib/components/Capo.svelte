@@ -34,6 +34,15 @@
     note: person?.note ?? '',
   });
   let v = $state(untrack(server));
+  const CAMPI: Record<string, string> = {
+    nome: 'Nome e cognome',
+    sezione: 'Sezione',
+    telefono: 'Telefono',
+    email: 'Email',
+    profilo: 'Profilo',
+    stato: 'Stato',
+    note: 'Note',
+  };
   let aperta = $state(false);
   const corpo = $derived('capo-' + (person?.id ?? 'nuovo'));
   const attesa = $derived.by(() => {
@@ -99,6 +108,12 @@
     scrivi: (x) => (v = x),
     nome: person ? 'Il Capo Corso «' + person.nome + '»' : 'Il Capo Corso nuovo',
     insieme: true,
+    leggibile: (campo, valore) => ({
+      campo: CAMPI[campo] ?? campo,
+      // Nel menu «Contattato» si legge «In attesa».
+      valore:
+        gruppi.find((g) => campo === 'stato' && g.stato === valore)?.scelta ?? String(valore ?? ''),
+    }),
   }}
 >
   <input type="hidden" name="corso" value={r.c.codice} />
