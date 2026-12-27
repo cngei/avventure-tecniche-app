@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { daSalvare, invio, navigazione } from '#lib/forms.ts';
+  import { daSalvare, invio, navigazione, tuttoSalvato } from '#lib/forms.ts';
   import Avvisi from '#lib/components/Avvisi.svelte';
   import { untrack } from 'svelte';
   import { browser } from '$app/env';
@@ -47,17 +47,31 @@
   });
   // Una pagina rimasta aperta mentre esce una versione nuova tiene i difetti di quella vecchia.
   const VERSIONE = {};
+  const nuova = (testo: string) =>
+    avvisi.set(VERSIONE, {
+      testo,
+      azioni: [
+        { nome: 'Ricarico la pagina', fai: () => void ricarica() },
+        { nome: 'Più tardi', fai: () => avvisi.delete(VERSIONE) },
+      ],
+    });
+  async function ricarica() {
+    avvisi.set(VERSIONE, { testo: 'Un attimo: salvo quello che hai scritto e ricarico la pagina.' });
+    const salvato = await tuttoSalvato();
+    // Un testo da copiare vive solo in questa pagina: prima si legge, poi si ricarica.
+    if (salvato && ![...avvisi.values()].some((a) => a.copia)) return location.reload();
+    nuova(
+      salvato
+        ? 'Non ho ricaricato la pagina, perché c’è un altro avviso da leggere prima. Scegli che cosa fare, poi ricarica.'
+        : 'Non ho ricaricato la pagina, perché qui c’è qualcosa che hai scritto e che non è ancora salvato. Salvalo con il suo pulsante, oppure cancellalo. Poi ricarica.',
+    );
+  }
   $effect(() => {
     if (!updated.current) return;
     untrack(() =>
-      avvisi.set(VERSIONE, {
-        testo:
-          'C’è una versione nuova dell’app. Finisci pure la frase che stai scrivendo, poi ricarica la pagina.',
-        azioni: [
-          { nome: 'Ricarico la pagina', fai: () => location.reload() },
-          { nome: 'Più tardi', fai: () => avvisi.delete(VERSIONE) },
-        ],
-      }),
+      nuova(
+        'C’è una versione nuova dell’app. Finisci pure la frase che stai scrivendo, poi ricarica la pagina.',
+      ),
     );
   });
   import './ui.css';
