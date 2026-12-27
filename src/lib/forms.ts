@@ -29,6 +29,23 @@ const scritti = new Set<() => boolean>();
 export const daSalvare = () =>
   !!document.querySelector('form[data-unsaved]') || [...scritti].some((f) => f());
 
+// I moduli che si salvano da soli: ognuno sa salvare subito, senza aspettare che si smetta di scrivere.
+const automatici = new Set<() => void>();
+/**
+ * Prima di ricaricare la pagina: salva subito quello che si salva da solo e aspetta la risposta. Falso se
+ * resta qualcosa che ricaricando si perderebbe.
+ */
+export async function tuttoSalvato(attesa = 10_000) {
+  const fine = Date.now() + attesa;
+  do {
+    // L'ultima lettera scritta segna il modulo solo dopo un istante.
+    await new Promise((r) => setTimeout(r, 50));
+    for (const salva of automatici) salva();
+    await new Promise((r) => setTimeout(r, 150));
+  } while (document.querySelector('form[data-unsaved], form[aria-busy=true]') && Date.now() < fine);
+  return !daSalvare() && !document.querySelector('form[aria-busy=true]');
+}
+
 // Se la risposta si perde non si sa se l'invio è arrivato. Ogni invio porta una ricevuta e,
 // finché resta il dubbio, si riusa la stessa: il server non lo esegue due volte.
 function ricevuta() {
@@ -271,6 +288,8 @@ type Opzioni<T> = {
   bozza?: string;
   /** Qui scrivono anche altre persone: due modifiche insieme si uniscono, campo per campo. */
   insieme?: boolean;
+  /** Come si chiama un campo sulla pagina e che cosa ci si legge, per dire dove si è scritto in due. */
+  leggibile?: (campo: string, valore: unknown) => { campo: string; valore: string };
 };
 
 // Serialize saves for each editor. Keep the submit button for explicit actions
@@ -297,6 +316,8 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
   let inAttesa = '';
   const esplicito = {},
     offerta = {};
+  // Quello che un'altra persona ha scritto negli stessi punti, finché non si sceglie.
+  let sospese: Partial<T> = {};
   const dirty = () => form.dataset.unsaved === 'true';
   // Conta il contenuto, non l'evento: uscire da un campo già salvato non è una modifica.
   const foto = () => JSON.stringify(o.leggi());
@@ -305,6 +326,12 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
   let toccato = false;
   const scritto = () => !o.auto && toccato && foto() !== JSON.stringify(o.server());
   scritti.add(scritto);
+  const subito = () => {
+    if (!o.auto || !dirty() || busy || failed) return;
+    clearTimeout(timer);
+    save();
+  };
+  automatici.add(subito);
 
   // Le serie già superate: un aggiornamento in ritardo non riporta indietro i campi.
   const superate = new Set<string>();
@@ -440,12 +467,13 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
    */
   function accosta(mio: T) {
     const prima = JSON.parse(noto) as T,
-      loro = untrack(o.server),
-      sue: Partial<T> = {};
+      loro = untrack(o.server);
     for (const k in loro) {
       const contesi: unknown[] = [];
       unisci(prima[k], loro[k], mio[k], contesi);
-      if (contesi.length) sue[k] = loro[k];
+      if (contesi.length) sospese[k] = loro[k];
+      // Dove l'altra persona ha cambiato idea vale l'ultima. Il resto aspetta ancora una scelta.
+      else if (JSON.stringify(prima[k]) !== JSON.stringify(loro[k])) delete sospese[k];
     }
     const insieme = unisci(prima, loro, mio, []) as T;
     conflict = false;
@@ -453,13 +481,33 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
     dalServer();
     o.scrivi(insieme);
     schedule();
-    if (!Object.keys(sue as object).length) return;
-    const chiudi = () => avvisi.delete(offerta);
+    const punti = Object.entries(sospese as object).map(
+      ([k, valore]) => o.leggibile?.(k, valore) ?? { campo: k, valore: testo(valore) },
+    );
+    if (!punti.length) return void avvisi.delete(offerta);
+    const sue = sospese,
+      scritti = punti.filter((p) => p.valore),
+      vuoti = punti.filter((p) => !p.valore),
+      elenca = (x: typeof punti) => x.map((p) => `«${p.campo}»`).join(' e ');
+    const chiudi = () => {
+      sospese = {};
+      avvisi.delete(offerta);
+    };
     avvisi.set(offerta, {
       nome: o.nome,
-      testo:
-        'Mentre scrivevi, un’altra persona ha scritto nello stesso punto di questa scheda. Resta il tuo testo. Il suo è qui sotto: se vale il suo, rimettilo; se servono tutti e due, copialo e aggiungilo al tuo.',
-      copia: testo(sue) || '(ha svuotato il campo)',
+      testo: [
+        `Mentre scrivevi, un’altra persona ha scritto nello stesso punto di questa scheda: ${elenca(punti)}. Resta quello che hai messo tu.`,
+        vuoti.length ? `Lei aveva svuotato ${elenca(vuoti)}.` : '',
+        scritti.length
+          ? 'Quello che ha messo lei è qui sotto: se vale il suo, rimettilo; se servono tutti e due, copialo e aggiungilo al tuo.'
+          : 'Se vale la sua scelta, rimettila.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      copia:
+        scritti.length > 1
+          ? scritti.map((p) => `${p.campo}: ${p.valore}`).join('\n')
+          : scritti[0]?.valore,
       azioni: [
         {
           nome: 'Rimetti il suo',
@@ -784,6 +832,7 @@ export function editor<T>(form: HTMLFormElement, opzioni: Opzioni<T>) {
         consegnaCopia('Questa parte non c’è più. Quello che avevi scritto è qui: copialo.');
       active = false;
       scritti.delete(scritto);
+      automatici.delete(subito);
       clearTimeout(timer);
       clearTimeout(retry);
       for (const chiave of [form, esplicito, offerta]) avvisi.delete(chiave);
