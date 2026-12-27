@@ -15,7 +15,7 @@ import {
   today,
   type Abstract,
 } from '../domain';
-import { elencoSbagliato, leggiElenco } from '../elenco';
+import { elencoSbagliato, leggiElenco, tuttoAltrove } from '../elenco';
 import {
   budget,
   corsi,
@@ -314,8 +314,14 @@ export async function caricaCapi(tx: Tx, p: Profile, f: FormData) {
   const testo = z.string().parse(f.get('elenco'));
   if (testo.length > 100_000)
     error(400, 'L’elenco è troppo lungo per una volta sola: incollane metà, poi l’altra metà.');
-  const { persone, altrove } = leggiElenco(testo, tutti, ambito, ovunque);
-  if (!persone.length && altrove.length) error(400, elencoSbagliato(altrove[0].ambito, ambito));
+  const letto = leggiElenco(testo, tutti, ambito, ovunque);
+  if (tuttoAltrove(letto)) error(400, elencoSbagliato(letto.altrove[0].ambito, ambito));
+  // I corsi che ci sono in due contesti entrano solo se chi incolla ha detto che sono di questo.
+  const confermate = f.get('conferma') === 'si';
+  const persone = confermate ? [...letto.persone, ...letto.incerte] : letto.persone;
+  const fuori = letto.incerte.length + letto.persone.length - persone.length;
+  if (!persone.length && fuori)
+    error(400, 'Prima guarda i nomi e di’ se sono di questo contesto. Poi li aggiungo.');
   if (!persone.length)
     error(400, 'Non ho trovato nessun nome. Copia le righe dal foglio e incollale qui.');
   let aggiunte = 0;
@@ -352,6 +358,7 @@ export async function caricaCapi(tx: Tx, p: Profile, f: FormData) {
         : `Aggiunte ${aggiunte} persone`
       : 'Nessun nome nuovo',
     cera ? (cera === 1 ? 'una c’era già' : `${cera} c’erano già`) : '',
+    fuori ? (fuori === 1 ? 'una è rimasta fuori' : `${fuori} sono rimaste fuori`) : '',
   ]
     .filter(Boolean)
     .join(', ');

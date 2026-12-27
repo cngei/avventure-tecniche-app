@@ -2172,7 +2172,7 @@ test('Capi Corso: ogni risposta ha il suo gruppo e il suo colore, e chi scrive n
 }) => {
   await db.query("delete from consegne where corso='ER1'; delete from capi_corso where corso='ER1'");
   await db.query(`insert into capi_corso(corso,nome,telefono,stato,contattato_il) values
-    ('ER1','Ada Finta','000 1','Da contattare',null),('ER1','Bea Finta','','Da contattare',null),
+    ('ER1','Ada Finta','000 1234567','Da contattare',null),('ER1','Bea Finta','','Da contattare',null),
     ('ER1','Ciro Finto','000 3','Contattato',current_date-2),('ER1','Dino Finto','000 4','Contattato',current_date-9),
     ('ER1','Ugo Finto','000 5','Non può',null)`);
   await login(page, 'maestro');
@@ -2183,7 +2183,10 @@ test('Capi Corso: ogni risposta ha il suo gruppo e il suo colore, e chi scrive n
     'Non possono': ['Ugo Finto'],
   });
   await expect(page.getByText('In attesa da 9 giorni')).toBeVisible();
-  await expect(page.getByRole('link', { name: '000 1' })).toHaveAttribute('href', 'tel:0001');
+  await expect(page.getByRole('link', { name: '000 1234567' })).toHaveAttribute(
+    'href',
+    'tel:0001234567',
+  );
   // Le schede sono chiuse, e il gruppo di chi non può anche.
   await expect(page.locator('.capo [name=telefono]').first()).toBeHidden();
   await expect(page.getByRole('button', { name: 'Ugo Finto' })).toBeHidden();
@@ -2757,16 +2760,19 @@ test('ostile 9: sessione scaduta mentre si uniscono, secondo cambio a pagina nas
   await altra.locator('.capo [name=telefono]').fill('000 2');
   await expect.poll(async () => (await riga()).telefono).toBe('000 2');
   // La sessione scade fra il rifiuto e l'aggiornamento: si offre di rientrare, non si dà la colpa alla rete.
+  // Risponde il server vero, a cui manca il cookie: un errore finto avrebbe un'altra forma.
   let scaduta = true;
-  await page.route('**/*', (r) =>
-    scaduta && r.request().postData()?.includes('aggiorna')
-      ? r.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ type: 'error', status: 401, error: { message: 'Sessione scaduta' } }),
-        })
-      : r.continue(),
-  );
+  await page.route('**/*', async (r) => {
+    if (!scaduta || !r.request().postData()?.includes('aggiorna')) return r.continue();
+    const intestazioni = await r.request().allHeaders();
+    await r.fulfill({
+      response: await page.request.fetch(r.request().url(), {
+        method: 'POST',
+        headers: { ...intestazioni, cookie: 'niente=1' },
+        data: r.request().postDataBuffer()!,
+      }),
+    });
+  });
   await page.locator('.capo [name=note]').fill('La sera');
   await page.clock.runFor(1500);
   await expect(barra(page)).toContainText('l’app ti ha fatto uscire');
@@ -2802,6 +2808,193 @@ test('ostile 9: sessione scaduta mentre si uniscono, secondo cambio a pagina nas
   await expect(barra(page)).toContainText('C’è una versione nuova dell’app');
   await barra(page).getByText('Più tardi').click();
   await expect(barra(page)).toHaveCount(0);
+  await altra.context().close();
+  await db.query("delete from capi_corso where corso='ER1'");
+});
+test('ostile 10, punto 2: i nomi dei corsi doppi si guardano prima di aggiungerli', async ({ page }) => {
+  await db.query("delete from capi_corso; update corsi set nome='Bosco' where codice='AV1'");
+  const nomi = async () =>
+    (await db.query('select nome from capi_corso order by nome')).rows.map((r) => r.nome).join();
+  const elenco = 'Bosco\tM\tTea Finta\t000 1\t\nBosco\tM\tIvo Finto\t\t';
+  await login(page, 'admin');
+  await page.goto('/?v=capi&c=AV1', { waitUntil: 'networkidle' });
+  await page.getByText('Incolla un elenco dal foglio').click();
+  const casella = page.locator('[name=elenco]'),
+    spunta = page.getByLabel('Li ho guardati: sono tutti dell’Avamposto.'),
+    aggiungi = page.locator('button[value=elenco]');
+  await casella.fill(elenco);
+  await expect(page.getByText('Fermati un momento su questi nomi.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Bosco (è anche un corso degli Erranti): Tea Finta (000 1), Ivo Finto (senza telefono)',
+    ),
+  ).toBeVisible();
+  await expect(aggiungi).toBeDisabled();
+  // Neanche chi salta la pagina e parla con il server.
+  const manda = (conferma: Record<string, string>) =>
+    page.request.post('/', {
+      headers: POST,
+      form: { action: 'elenco', ambito: 'Avamposto', elenco, ...conferma },
+    });
+  expect((await manda({})).status()).toBe(400);
+  expect(await nomi()).toBe('');
+  // La spunta vale per i nomi che si sono guardati: se l'elenco cambia, si guarda di nuovo.
+  await spunta.check();
+  await expect(page.getByRole('button', { name: 'Aggiungi 2 persone' })).toBeEnabled();
+  await casella.fill(elenco + '\nBosco\tM\tUgo Finto\t000 3\t');
+  await expect(spunta).not.toBeChecked();
+  await expect(aggiungi).toBeDisabled();
+  await casella.fill(elenco);
+  await spunta.check();
+  await page.getByRole('button', { name: 'Aggiungi 2 persone' }).click();
+  await expect.poll(nomi).toBe('Ivo Finto,Tea Finta');
+  // La volta dopo si ricomincia da capo, senza la spunta di prima.
+  await casella.fill('Bosco\tM\tEva Finta\t000 4\t');
+  await expect(spunta).not.toBeChecked();
+  await expect(aggiungi).toBeDisabled();
+  await db.query("delete from capi_corso; update corsi set nome='Mare' where codice='AV1'");
+});
+test('ostile 10, punti 1 e 6: un numero che non è sicuro si legge ma non si chiama', async ({
+  page,
+}) => {
+  await db.query(`delete from consegne where corso='ER1'; delete from capi_corso where corso='ER1';
+    insert into capi_corso(corso,nome,telefono) values
+    ('ER1','Ada Finta','0721 000001/7'),('ER1','Bea Finta','chiedere a Rita 2 volte'),
+    ('ER1','Ciro Finto','333\u20110000001'),('ER1','Dina Finta','333 0000001 334 0000002'),
+    ('ER1','Elio Finto','dopo le 18: 333 0000001')`);
+  await login(page, 'maestro');
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  const scheda = (nome: string) => page.locator('.capo').filter({ hasText: nome });
+  const chiama = (nome: string) =>
+    scheda(nome)
+      .locator('a[href^="tel:"]')
+      .evaluateAll((x) => x.map((a) => a.getAttribute('href')));
+  expect(await chiama('Ada Finta')).toEqual([]);
+  await expect(scheda('Ada Finta').getByText('0721 000001/7')).toBeVisible();
+  expect(await chiama('Bea Finta')).toEqual([]);
+  await expect(scheda('Bea Finta').getByText('chiedere a Rita 2 volte')).toBeVisible();
+  expect(await chiama('Ciro Finto')).toEqual(['tel:3330000001']);
+  expect(await chiama('Dina Finta')).toEqual(['tel:3330000001', 'tel:3340000002']);
+  expect(await chiama('Elio Finto')).toEqual(['tel:3330000001']);
+  await db.query("delete from capi_corso where corso='ER1'");
+});
+test('ostile 10, punti 3 e 5: due riquadri di fila non si cancellano e dicono di quale campo parlano', async ({
+  page,
+  browser,
+}) => {
+  await db.query(`delete from consegne where corso='ER1'; delete from capi_corso where corso='ER1';
+    insert into capi_corso(corso,nome,telefono,note) values('ER1','Ada Finta','000 1','Prima')`);
+  const riga = async () =>
+    (await db.query("select telefono,note,stato from capi_corso where corso='ER1'")).rows[0];
+  const altra = await (await browser.newContext({ baseURL: 'http://127.0.0.1:4117' })).newPage();
+  await login(page, 'maestro');
+  await login(altra, 'ambito');
+  for (const p of [page, altra]) {
+    await p.goto('/?v=capi&c=ER1', { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Ada Finta' }).click();
+  }
+  const campo = (p: Page, nome: string) => p.locator(`.capo [name=${nome}]`);
+  const insieme = async (nome: string, suo: string, mio: string) => {
+    await campo(altra, nome).fill(suo);
+    await expect.poll(async () => (await riga())[nome]).toBe(suo);
+    await campo(page, nome).fill(mio);
+    await expect.poll(async () => (await riga())[nome]).toBe(mio);
+    await expect(campo(altra, nome)).toHaveValue(suo);
+    await altra.reload({ waitUntil: 'networkidle' });
+    await altra.getByRole('button', { name: 'Ada Finta' }).click();
+  };
+  await insieme('telefono', '000 2', '000 3');
+  await expect(barra(page)).toContainText('nello stesso punto di questa scheda: «Telefono».');
+  await expect(barra(page).locator('textarea')).toHaveValue('000 2');
+  // Il primo riquadro è ancora lì quando arriva il secondo.
+  await insieme('note', 'Le sue note', 'Le mie note');
+  await expect(barra(page)).toContainText('«Telefono» e «Note»');
+  await expect(barra(page).locator('textarea')).toHaveValue('Telefono: 000 2\nNote: Le sue note');
+  await barra(page).getByText('Rimetti il suo').click();
+  await expect.poll(riga).toEqual({ telefono: '000 2', note: 'Le sue note', stato: 'Da contattare' });
+  await expect(barra(page)).toHaveCount(0);
+  await altra.reload({ waitUntil: 'networkidle' });
+  await altra.getByRole('button', { name: 'Ada Finta' }).click();
+  // Un campo svuotato: niente da copiare, e l'avviso lo dice.
+  await insieme('note', '', 'Le mie note');
+  await expect(barra(page)).toContainText('Lei aveva svuotato «Note».');
+  await expect(barra(page).locator('textarea')).toHaveCount(0);
+  await barra(page).getByText('Va bene il mio').click();
+  await expect(barra(page)).toHaveCount(0);
+  expect((await riga()).note).toBe('Le mie note');
+  // La risposta si chiama come nel menu.
+  await altra.getByLabel('Stato di Ada Finta').selectOption('Contattato');
+  await expect.poll(async () => (await riga()).stato).toBe('Contattato');
+  await page.getByLabel('Stato di Ada Finta').selectOption('Non può');
+  await expect.poll(async () => (await riga()).stato).toBe('Non può');
+  await expect(barra(page)).toContainText('«Stato»');
+  await expect(barra(page).locator('textarea')).toHaveValue('In attesa');
+  await altra.context().close();
+  await db.query("delete from capi_corso where corso='ER1'");
+});
+test('ostile 10, punto 4: «Ricarico la pagina» salva prima, e si ferma se qualcosa si perderebbe', async ({
+  page,
+  browser,
+}) => {
+  await db.query(`delete from consegne where corso='ER1'; delete from capi_corso where corso='ER1';
+    insert into capi_corso(corso,nome) values('ER1','Ada Finta')`);
+  await page.clock.install();
+  await login(page, 'maestro');
+  await page.goto('/?v=capi', { waitUntil: 'networkidle' });
+  const domande: string[] = [];
+  page.on('dialog', (d) => (domande.push(d.message()), d.accept()));
+  let nuova = true;
+  await page.route('**/version.json', (r) =>
+    nuova ? r.fulfill({ json: { version: 'nuova' } }) : r.continue(),
+  );
+  await page.clock.runFor(5 * 60_000 + 1000);
+  await expect(barra(page)).toContainText('C’è una versione nuova dell’app');
+  await page.clock.resume();
+  nuova = false;
+  // La rete è lenta e l'ultima lettera è appena stata scritta.
+  await page.route('**/*', async (r) => {
+    if (r.request().method() === 'POST') await new Promise((ok) => setTimeout(ok, 1500));
+    await r.fallback();
+  });
+  await page.getByRole('button', { name: 'Ada Finta' }).click();
+  await page.locator('.capo [name=note]').fill('Scritto un attimo prima');
+  const ricaricata = page.waitForEvent('load');
+  await barra(page).getByText('Ricarico la pagina').click();
+  await ricaricata;
+  expect((await db.query("select note from capi_corso where corso='ER1'")).rows[0].note).toBe(
+    'Scritto un attimo prima',
+  );
+  expect(domande).toEqual([]);
+  // Una persona nuova, non ancora aggiunta, non si salva da sola: la pagina non si ricarica.
+  nuova = true;
+  await page.waitForLoadState('networkidle');
+  await page.getByText('Aggiungi una persona').click();
+  await page
+    .locator('form.nuova [name=nome], form:has([name=id][value=""]) [name=nome]')
+    .first()
+    .fill('Bea');
+  await page.evaluate(() => ((window as { segno?: number }).segno = 1));
+  await page.clock.runFor(5 * 60_000 + 1000);
+  await barra(page).getByText('Ricarico la pagina').click();
+  await expect(barra(page)).toContainText('Non ho ricaricato la pagina', { timeout: 15000 });
+  expect(await page.evaluate(() => (window as { segno?: number }).segno)).toBe(1);
+  expect(domande).toEqual([]);
+  // Un riquadro con il testo di un'altra persona vive solo in questa pagina: prima si sceglie.
+  await page.locator('form:has([name=id][value=""]) [name=nome]').first().fill('');
+  const altra = await (await browser.newContext({ baseURL: 'http://127.0.0.1:4117' })).newPage();
+  await login(altra, 'ambito');
+  await altra.goto('/?v=capi&c=ER1', { waitUntil: 'networkidle' });
+  await altra.getByRole('button', { name: 'Ada Finta' }).click();
+  await altra.locator('.capo [name=note]').fill('Il suo appunto');
+  await expect
+    .poll(async () => (await db.query("select note from capi_corso where corso='ER1'")).rows[0].note)
+    .toBe('Il suo appunto');
+  await page.getByRole('button', { name: 'Ada Finta' }).click();
+  await page.locator('.capo [name=note]').first().fill('Il mio appunto');
+  await barra(page).getByText('Ricarico la pagina').click();
+  await expect(barra(page)).toContainText('c’è un altro avviso da leggere prima', { timeout: 15000 });
+  await expect(barra(page).locator('textarea')).toHaveValue('Il suo appunto');
+  expect(await page.evaluate(() => (window as { segno?: number }).segno)).toBe(1);
   await altra.context().close();
   await db.query("delete from capi_corso where corso='ER1'");
 });

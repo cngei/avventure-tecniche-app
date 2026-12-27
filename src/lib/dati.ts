@@ -54,7 +54,9 @@ export async function aggiorna(): Promise<boolean> {
       signal: AbortSignal.timeout(10_000),
     });
     const esito = deserialize<{ quando: number; dati: Dati }, never>(await risposta.text());
-    if ('status' in esito) motivo = esito.status ?? 0;
+    // Un errore del server porta il suo numero dentro «error», non accanto a «type».
+    if (esito.type !== 'success')
+      motivo = ('error' in esito && (esito.error as { status?: number })?.status) || risposta.status;
     if (esito.type !== 'success' || !esito.data) throw Error('Dati non disponibili');
     if (pagina !== paginaDi(location)) return false;
     // Due aggiornamenti possono arrivare in ordine inverso: vale il più recente.
