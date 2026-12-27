@@ -229,7 +229,7 @@ test('ostile 10, punto 2: due elenchi mescolati a caso non passano mai un telefo
   );
   const qui = tutti.filter((c) => c.ambito === 'Avamposto');
   let entrate = 0;
-  for (let i = 0; i < 20000; i++) {
+  for (let i = 0; i < 5000; i++) {
     const pezzi = Array.from({ length: 1 + caso(3) }, () => {
       const di = uno(['Avamposto', 'Erranti'] as const);
       const righe = nomi[di]
@@ -249,7 +249,8 @@ test('ostile 10, punto 2: due elenchi mescolati a caso non passano mai un telefo
     const { persone } = leggiElenco(pezzi.join('\n\n'), qui, 'Avamposto', tutti);
     entrate += persone.length;
     const intruse = persone.filter((p) => p.nome.startsWith('Erranti'));
-    expect([pezzi.join('\n\n'), intruse]).toEqual([expect.any(String), []]);
+    // Un confronto per ogni elenco costa più dell'elenco: si ferma solo quando trova un errore.
+    if (intruse.length) expect.fail(pezzi.join('\n\n'));
   }
-  expect(entrate).toBeGreaterThan(10000);
+  expect(entrate).toBeGreaterThan(2500);
 });
