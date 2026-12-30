@@ -29,7 +29,7 @@ export const ZAINO_MAX = 80;
 // «Cosa si fa»: lunghezza consigliata, non un blocco. Oltre, sulla carta stampata il testo si rimpicciolisce.
 export const COSA_CONSIGLIATI = 130;
 // Limiti che bloccano la consegna, non il salvataggio: oltre, il testo non starebbe nel catalogo o sulla carta.
-export const TITOLO_MAX = 80;
+export const TITOLO_MAX = 40;
 export const TESTO_MAX = 1500;
 export const CAPACITA_RIGHE = 6;
 export const CAPACITA_RIGA = 140;
