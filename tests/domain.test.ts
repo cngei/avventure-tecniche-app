@@ -69,7 +69,7 @@ test('advisory lengths never bypass mandatory level questions or the principal P
     expect(Object.values(checks({ ...sheet, etichette }, false)).every(Boolean)).toBe(false);
   // Ciò che non starebbe nel catalogo blocca la consegna: niente condizioni tagliate a metà.
   for (const troppo of [
-    { titolo: 'a'.repeat(81) },
+    { titolo: 'a'.repeat(41) },
     { cosa: 'a'.repeat(1501) },
     { output: 'a'.repeat(1501) },
     { capacita: Array(7).fill('nuotare').join('\n') },
