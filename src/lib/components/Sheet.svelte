@@ -162,7 +162,7 @@
   <input type="hidden" name="principal" value={principal} />
   <fieldset class="form" disabled={!r.editable}>
     <label>
-      1 · Titolo del corso<input
+      1 · Titolo del corso · {d.titolo?.trim().length ?? 0}/{TITOLO_MAX}<input
         name="titolo"
         bind:value={d.titolo}
         placeholder="Un titolo per i ragazzi"
